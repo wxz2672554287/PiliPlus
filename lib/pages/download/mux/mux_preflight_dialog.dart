@@ -34,11 +34,8 @@ Future<MuxEnqueueResult?> openMuxPreflight(
   return showDialog<MuxEnqueueResult>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => MuxPreflightDialog(
-      service: s,
-      plan: plan,
-      initialLocation: location,
-    ),
+    builder: (_) =>
+        MuxPreflightDialog(service: s, plan: plan, initialLocation: location),
   );
 }
 
@@ -87,11 +84,9 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
     if (_submitting) return;
     MuxPickResult res;
     try {
-      res = await widget.service.pickLocation(
-        initialDirectory: _location.path,
-      );
+      res = await widget.service.pickLocation(initialDirectory: _location.path);
     } catch (e) {
-      if (mounted) _toast('无法打开位置选择器：\$e');
+      if (mounted) _toast('无法打开位置选择器：$e');
       return;
     }
     if (!mounted) return;
@@ -206,13 +201,11 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
   String? _permissionHint(MuxPermissionState state) {
     return switch (state) {
       MuxPermissionState.granted => null,
-      MuxPermissionState.denied => _location.kind == 'tree'
-          ? '目录授权已失效，请重新选择保存目录'
-          : '需要存储写入权限，确认后会在保存前申请',
+      MuxPermissionState.denied =>
+        _location.kind == 'tree' ? '目录授权已失效，请重新选择保存目录' : '需要存储写入权限，确认后会在保存前申请',
       MuxPermissionState.permanentlyDenied => '存储权限已被永久拒绝，请到系统设置授予后返回重试',
-      MuxPermissionState.revoked => _location.kind == 'tree'
-          ? '目录授权已失效，请重新选择保存目录'
-          : '保存目录授权已失效，请重新选择',
+      MuxPermissionState.revoked =>
+        _location.kind == 'tree' ? '目录授权已失效，请重新选择保存目录' : '保存目录授权已失效，请重新选择',
       MuxPermissionState.unavailable => '保存目录不可写，请更换保存位置',
     };
   }
@@ -244,13 +237,13 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
               padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
               child: Row(
                 children: [
-                  Icon(Icons.movie_filter_outlined, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.movie_filter_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      '保存到本地',
-                      style: theme.textTheme.titleLarge,
-                    ),
+                    child: Text('保存到本地', style: theme.textTheme.titleLarge),
                   ),
                   IconButton(
                     tooltip: '关闭',
@@ -310,10 +303,7 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '以下项目将跳过：',
-                              style: theme.textTheme.labelLarge,
-                            ),
+                            Text('以下项目将跳过：', style: theme.textTheme.labelLarge),
                             const SizedBox(height: 4),
                             for (final item in plan.skippedItems)
                               Padding(
@@ -404,7 +394,9 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
                                 SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 ),
                                 SizedBox(width: 8),
                                 Text('正在检查空间与保存位置…'),
@@ -443,7 +435,10 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
                                   const SizedBox(height: 4),
                                   Text(
                                     assessment.errorMessage ??
-                                        muxErrorText(assessment.errorCode, null),
+                                        muxErrorText(
+                                          assessment.errorCode,
+                                          null,
+                                        ),
                                     key: const Key('mux-space-error'),
                                     style: TextStyle(
                                       color: theme.colorScheme.error,
@@ -487,7 +482,7 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
                           else if (assessment.permission ==
                                   MuxPermissionState.revoked ||
                               assessment.permission ==
-                                  MuxPermissionState.denied &&
+                                      MuxPermissionState.denied &&
                                   _location.kind == 'tree')
                             TextButton(
                               onPressed: _submitting ? null : _pickLocation,

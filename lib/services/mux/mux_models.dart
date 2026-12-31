@@ -374,9 +374,11 @@ MuxSpaceReport assessMuxSpace({
     final targetOk = targetFreeBytes == null || targetFreeBytes >= perVolume;
     ok = stagingOk && targetOk;
     if (!stagingOk) {
-      message = '暂存空间不足：需要 ${_fmtBytes(perVolume)}，当前可用 ${_fmtBytes(stagingFreeBytes)}';
+      message =
+          '暂存空间不足：需要 ${_fmtBytes(perVolume)}，当前可用 ${_fmtBytes(stagingFreeBytes)}';
     } else if (!targetOk) {
-      message = '目标空间不足：需要 ${_fmtBytes(perVolume)}，当前可用 ${_fmtBytes(targetFreeBytes)}';
+      message =
+          '目标空间不足：需要 ${_fmtBytes(perVolume)}，当前可用 ${_fmtBytes(targetFreeBytes)}';
     } else if (stagingFreeBytes == null || targetFreeBytes == null) {
       message = '部分卷可用空间未知，已跳过空间预检';
     }
@@ -470,6 +472,12 @@ class MuxJob {
   /// 曾经尝试过的容器（不持久化，重启后重置）。
   final List<String> triedContainers = [];
 
+  /// 合并阶段失败过的容器（按尝试顺序持久化），用于明确提示已自动切换容器。
+  final List<String> failedContainers = [];
+
+  /// 是否实际触发过容器回退（至少开始尝试第二个容器）；持久化以便重启后仍提示。
+  bool fallbackUsed = false;
+
   MuxJob({
     required this.id,
     required this.batchId,
@@ -511,9 +519,8 @@ class MuxJob {
   bool get isActive => status.isActive;
   bool get isTerminal => status.isTerminal;
 
-  List<String> get inputPaths => kind == MuxJobKind.merge
-      ? [videoPath!, audioPath!]
-      : [videoPath!];
+  List<String> get inputPaths =>
+      kind == MuxJobKind.merge ? [videoPath!, audioPath!] : [videoPath!];
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
@@ -545,6 +552,8 @@ class MuxJob {
     'errorMessage': errorMessage,
     'attempts': attempts,
     'skipped': skipped,
+    'failedContainers': failedContainers,
+    'fallbackUsed': fallbackUsed,
     'savedName': savedName,
     'savedPath': savedPath,
     'createdAt': createdAt,
@@ -553,47 +562,54 @@ class MuxJob {
     'finishedAt': finishedAt,
   };
 
-  factory MuxJob.fromJson(Map<String, dynamic> json) => MuxJob(
-    id: json['id'] as String,
-    batchId: json['batchId'] as String? ?? '',
-    entryKey: json['entryKey'] as String,
-    entryDir: json['entryDir'] as String,
-    typeTag: json['typeTag'] as String?,
-    title: json['title'] as String? ?? '',
-    baseName: json['baseName'] as String? ?? '',
-    kind: MuxJobKind.fromName(json['kind'] as String?),
-    videoPath: json['videoPath'] as String?,
-    audioPath: json['audioPath'] as String?,
-    videoSize: json['videoSize'] as int? ?? 0,
-    videoMtimeMs: json['videoMtimeMs'] as int? ?? 0,
-    audioSize: json['audioSize'] as int? ?? 0,
-    audioMtimeMs: json['audioMtimeMs'] as int? ?? 0,
-    containerStrategy: MuxContainerStrategy.fromName(
-      json['containerStrategy'] as String?,
-    ),
-    conflictPolicy: MuxConflictPolicy.fromName(
-      json['conflictPolicy'] as String?,
-    ),
-    sourceFingerprint: json['sourceFingerprint'] as String? ?? '',
-    auto: json['auto'] as bool? ?? false,
-    container: json['container'] as String?,
-    stagingPath: json['stagingPath'] as String? ?? '',
-    targetDescription: json['targetDescription'] as String? ?? '',
-    locationJson: (json['location'] as Map?)?.cast<String, dynamic>(),
-    status: MuxJobStatus.fromName(json['status'] as String?),
-    progress: (json['progress'] as num?)?.toDouble() ?? 0,
-    publishProgress: (json['publishProgress'] as num?)?.toDouble() ?? 0,
-    errorCode: json['errorCode'] as String?,
-    errorMessage: json['errorMessage'] as String?,
-    attempts: json['attempts'] as int? ?? 0,
-    skipped: json['skipped'] as bool? ?? false,
-    savedName: json['savedName'] as String?,
-    savedPath: json['savedPath'] as String?,
-    createdAt: json['createdAt'] as int? ?? 0,
-    updatedAt: json['updatedAt'] as int? ?? 0,
-    startedAt: json['startedAt'] as int?,
-    finishedAt: json['finishedAt'] as int?,
-  );
+  factory MuxJob.fromJson(Map<String, dynamic> json) {
+    final job = MuxJob(
+      id: json['id'] as String,
+      batchId: json['batchId'] as String? ?? '',
+      entryKey: json['entryKey'] as String,
+      entryDir: json['entryDir'] as String,
+      typeTag: json['typeTag'] as String?,
+      title: json['title'] as String? ?? '',
+      baseName: json['baseName'] as String? ?? '',
+      kind: MuxJobKind.fromName(json['kind'] as String?),
+      videoPath: json['videoPath'] as String?,
+      audioPath: json['audioPath'] as String?,
+      videoSize: json['videoSize'] as int? ?? 0,
+      videoMtimeMs: json['videoMtimeMs'] as int? ?? 0,
+      audioSize: json['audioSize'] as int? ?? 0,
+      audioMtimeMs: json['audioMtimeMs'] as int? ?? 0,
+      containerStrategy: MuxContainerStrategy.fromName(
+        json['containerStrategy'] as String?,
+      ),
+      conflictPolicy: MuxConflictPolicy.fromName(
+        json['conflictPolicy'] as String?,
+      ),
+      sourceFingerprint: json['sourceFingerprint'] as String? ?? '',
+      auto: json['auto'] as bool? ?? false,
+      container: json['container'] as String?,
+      stagingPath: json['stagingPath'] as String? ?? '',
+      targetDescription: json['targetDescription'] as String? ?? '',
+      locationJson: (json['location'] as Map?)?.cast<String, dynamic>(),
+      status: MuxJobStatus.fromName(json['status'] as String?),
+      progress: (json['progress'] as num?)?.toDouble() ?? 0,
+      publishProgress: (json['publishProgress'] as num?)?.toDouble() ?? 0,
+      errorCode: json['errorCode'] as String?,
+      errorMessage: json['errorMessage'] as String?,
+      attempts: json['attempts'] as int? ?? 0,
+      skipped: json['skipped'] as bool? ?? false,
+      savedName: json['savedName'] as String?,
+      savedPath: json['savedPath'] as String?,
+      createdAt: json['createdAt'] as int? ?? 0,
+      updatedAt: json['updatedAt'] as int? ?? 0,
+      startedAt: json['startedAt'] as int?,
+      finishedAt: json['finishedAt'] as int?,
+    );
+    job.failedContainers.addAll(
+      (json['failedContainers'] as List?)?.whereType<String>() ?? const [],
+    );
+    job.fallbackUsed = json['fallbackUsed'] == true;
+    return job;
+  }
 }
 
 /// 批量记录：保存选择阶段被跳过的条目与失败/成功汇总。
@@ -623,7 +639,10 @@ class MuxBatchRecord {
     jobIds: (json['jobIds'] as List?)?.whereType<String>().toList() ?? [],
     skipped:
         (json['skipped'] as List?)
-            ?.map((e) => MuxSkippedEntry.fromJson((e as Map).cast<String, dynamic>()))
+            ?.map(
+              (e) =>
+                  MuxSkippedEntry.fromJson((e as Map).cast<String, dynamic>()),
+            )
             .toList() ??
         [],
   );
@@ -654,6 +673,9 @@ class MuxTaskSummary {
   final int waiting;
   final int needsPermission;
 
+  /// 发生容器自动回退的任务数（含失败前已切换容器的任务）。
+  final int fallbacks;
+
   const MuxTaskSummary({
     required this.total,
     required this.success,
@@ -662,11 +684,58 @@ class MuxTaskSummary {
     required this.running,
     required this.waiting,
     required this.needsPermission,
+    required this.fallbacks,
   });
 
   bool get allDone => total > 0 && success + skipped + failed == total;
   bool get hasActive => running > 0 || waiting > 0;
   bool get hasFailed => failed > 0;
+}
+
+/// 容器展示名（输出扩展名使用小写 `.mp4/.mkv/...`）。
+String muxContainerLabel(String? container) {
+  final text = (container ?? '').trim();
+  if (text.isEmpty) return '未知';
+  return text.toUpperCase();
+}
+
+/// 容器自动回退的友好提示；未发生回退时返回 null。
+///
+/// 保留“不静默更换”原则：无论 auto 推荐还是用户明确选择“尽量 MP4/尽量 MKV”，
+/// 只要实际尝试了下一个容器，完成后必须在任务结果中明确告知原容器失败与最终容器。
+String? muxFallbackNotice(MuxJob job) {
+  if (!job.fallbackUsed || job.container == null || job.container!.isEmpty) {
+    return null;
+  }
+  final from = job.failedContainers.isNotEmpty
+      ? job.failedContainers.first
+      : null;
+  final to = muxContainerLabel(job.container);
+  final ext = '.${job.container!.toLowerCase()}';
+  final head = from == null
+      ? '原选择容器合并失败'
+      : '原选择的 ${muxContainerLabel(from)} 容器合并失败';
+  return switch (job.status) {
+    MuxJobStatus.done =>
+      job.skipped
+          ? '$head，已自动改用 $to 容器（同名文件已存在，已跳过）'
+          : '$head，已自动改用 $to 容器并保存为 $ext',
+    MuxJobStatus.failed => '$head，已自动改用 $to 容器，但仍失败',
+    MuxJobStatus.canceled => '$head，已自动改用 $to 容器后已取消',
+    MuxJobStatus.needsPermission => '$head，已自动改用 $to 容器，待保存为 $ext',
+    MuxJobStatus.ready ||
+    MuxJobStatus.publishing => '$head，已自动改用 $to 容器，待保存为 $ext',
+    MuxJobStatus.muxing || MuxJobStatus.verifying => '$head，已自动改用 $to 容器处理中',
+    MuxJobStatus.validating || MuxJobStatus.queued => '$head，已自动改用 $to 容器处理中',
+  };
+}
+
+/// 任务条/任务面板共用的汇总文案；有容器回退时显式带上提示。
+String muxTaskSummaryLine(MuxTaskSummary summary) {
+  final base =
+      '成功 ${summary.success} / 跳过 ${summary.skipped} / 失败 ${summary.failed}';
+  if (summary.fallbacks <= 0) return base;
+  return '$base · 容器回退 ${summary.fallbacks} 项';
 }
 
 /// 通用错误码到用户可读文案的兜底映射。

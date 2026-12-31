@@ -403,7 +403,9 @@ void main() {
   });
 
   testWidgets('多选「保存到本地」按钮：未选禁用，已选打开预检并执行一次回调', (tester) async {
-    final entries = [makeEntry(entryDir: p.join(temp.path, 'sel'), title: '多选')];
+    final entries = [
+      makeEntry(entryDir: p.join(temp.path, 'sel'), title: '多选'),
+    ];
     final plan = MuxPreflightPlan(items: [_item(temp, '多选', key: 'sel')]);
     stub.plan = plan;
     stub.assessment = _okAssessment(150);
@@ -440,32 +442,35 @@ void main() {
   });
 
   testWidgets('徽标状态：排队中/合并中 xx%/待保存/已保存/失败', (tester) async {
-    MuxJob job(MuxJobStatus status, {double progress = 0, bool skipped = false}) =>
-        MuxJob(
-          id: 'j',
-          batchId: 'b',
-          entryKey: 'k',
-          entryDir: '/e',
-          typeTag: '80',
-          title: 't',
-          baseName: 't',
-          kind: MuxJobKind.merge,
-          videoPath: '/v',
-          audioPath: '/a',
-          videoSize: 1,
-          videoMtimeMs: 1,
-          audioSize: 1,
-          audioMtimeMs: 1,
-          containerStrategy: MuxContainerStrategy.auto,
-          conflictPolicy: MuxConflictPolicy.rename,
-          sourceFingerprint: 'f',
-          auto: false,
-          status: status,
-          progress: progress,
-          skipped: skipped,
-          createdAt: 1,
-          updatedAt: 1,
-        );
+    MuxJob job(
+      MuxJobStatus status, {
+      double progress = 0,
+      bool skipped = false,
+    }) => MuxJob(
+      id: 'j',
+      batchId: 'b',
+      entryKey: 'k',
+      entryDir: '/e',
+      typeTag: '80',
+      title: 't',
+      baseName: 't',
+      kind: MuxJobKind.merge,
+      videoPath: '/v',
+      audioPath: '/a',
+      videoSize: 1,
+      videoMtimeMs: 1,
+      audioSize: 1,
+      audioMtimeMs: 1,
+      containerStrategy: MuxContainerStrategy.auto,
+      conflictPolicy: MuxConflictPolicy.rename,
+      sourceFingerprint: 'f',
+      auto: false,
+      status: status,
+      progress: progress,
+      skipped: skipped,
+      createdAt: 1,
+      updatedAt: 1,
+    );
 
     Future<void> pumpBadge(MuxJob j, String expected) async {
       await tester.pumpWidget(
@@ -536,7 +541,10 @@ void main() {
       batchId: 'b1',
       status: MuxJobStatus.done,
       title: '成功项',
-      savedName: '成功项.mp4',
+      container: 'mkv',
+      failedContainers: const ['mp4'],
+      fallbackUsed: true,
+      savedName: '成功项.mkv',
     );
     final skipped = _makeJob(
       id: 'j-skip',
@@ -573,16 +581,26 @@ void main() {
     expect(find.byKey(const Key('mux-task-headline')), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('mux-task-summary'))).data,
-      '成功 1 / 跳过 2 / 失败 1',
+      '成功 1 / 跳过 2 / 失败 1 · 容器回退 1 项',
     );
     expect(find.text('保存失败 1 项'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('mux-task-fallback'))).data,
+      '原选择的 MP4 容器合并失败，已自动改用 MKV 容器并保存为 .mkv',
+    );
 
     await tester.tap(find.byKey(const Key('mux-task-view')));
     await tester.pumpAndSettle();
     expect(find.text('本地保存任务'), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('mux-panel-summary'))).data,
-      '成功 1 / 跳过 2 / 失败 1',
+      '成功 1 / 跳过 2 / 失败 1 · 容器回退 1 项',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('mux-fallback-j-done')))
+          .data,
+      '原选择的 MP4 容器合并失败，已自动改用 MKV 容器并保存为 .mkv',
     );
     expect(find.byKey(const ValueKey('mux-retry-j-fail')), findsOneWidget);
     expect(find.textContaining('源分片已被修改'), findsOneWidget);
@@ -590,10 +608,7 @@ void main() {
   });
 
   test('单条菜单动作：可合并/重新保存/Type1/无音轨/纯音频/运行中', () async {
-    final entry = makeEntry(
-      entryDir: p.join(temp.path, 'menu'),
-      title: '菜单视频',
-    );
+    final entry = makeEntry(entryDir: p.join(temp.path, 'menu'), title: '菜单视频');
     writeSource(entry);
     final info = muxMenuInfoForEntry(entry, service: stub);
     expect(info.kind, MuxMenuActionKind.merge);
@@ -661,6 +676,55 @@ void main() {
     expect(audioInfo.enabled, isTrue);
     expect(audioInfo.label, '导出音频…');
   });
+
+  test('容器回退提示文案：完成/失败/未回退/跳过', () {
+    final done = _makeJob(
+      id: 'f-done',
+      batchId: 'fb',
+      status: MuxJobStatus.done,
+      container: 'mkv',
+      failedContainers: const ['mp4'],
+      fallbackUsed: true,
+      savedName: '视频.mkv',
+    );
+    expect(muxFallbackNotice(done), '原选择的 MP4 容器合并失败，已自动改用 MKV 容器并保存为 .mkv');
+
+    final failed = _makeJob(
+      id: 'f-fail',
+      batchId: 'fb',
+      status: MuxJobStatus.failed,
+      container: 'mkv',
+      failedContainers: const ['mp4', 'mkv'],
+      fallbackUsed: true,
+    );
+    expect(muxFallbackNotice(failed), '原选择的 MP4 容器合并失败，已自动改用 MKV 容器，但仍失败');
+
+    final skipped = _makeJob(
+      id: 'f-skip',
+      batchId: 'fb',
+      status: MuxJobStatus.done,
+      container: 'mp4',
+      failedContainers: const ['mkv'],
+      fallbackUsed: true,
+      skipped: true,
+    );
+    expect(
+      muxFallbackNotice(skipped),
+      '原选择的 MKV 容器合并失败，已自动改用 MP4 容器（同名文件已存在，已跳过）',
+    );
+
+    final normal = _makeJob(
+      id: 'f-normal',
+      batchId: 'fb',
+      status: MuxJobStatus.done,
+      container: 'mp4',
+    );
+    expect(normal.fallbackUsed, isFalse);
+    expect(muxFallbackNotice(normal), isNull);
+    final summary = summarizeMuxJobs([done, failed, skipped, normal]);
+    expect(summary.fallbacks, 3);
+    expect(muxTaskSummaryLine(summary), '成功 2 / 跳过 1 / 失败 1 · 容器回退 3 项');
+  });
 }
 
 MuxJob _makeJob({
@@ -680,32 +744,41 @@ MuxJob _makeJob({
   bool skipped = false,
   String? errorCode,
   String? errorMessage,
-}) => MuxJob(
-  id: id,
-  batchId: batchId,
-  entryKey: entryKey,
-  entryDir: entryDir,
-  typeTag: typeTag,
-  title: title,
-  baseName: title,
-  kind: MuxJobKind.merge,
-  videoPath: videoPath,
-  audioPath: audioPath,
-  videoSize: videoSize,
-  videoMtimeMs: 1,
-  audioSize: audioSize,
-  audioMtimeMs: 1,
-  containerStrategy: MuxContainerStrategy.auto,
-  conflictPolicy: MuxConflictPolicy.rename,
-  sourceFingerprint: sourceFingerprint,
-  auto: false,
-  status: status,
-  skipped: skipped,
-  savedName: savedName,
-  errorCode: errorCode,
-  errorMessage: errorMessage,
-  createdAt: 1,
-  updatedAt: 1,
-);
+  String? container,
+  List<String> failedContainers = const [],
+  bool fallbackUsed = false,
+}) {
+  final job = MuxJob(
+    id: id,
+    batchId: batchId,
+    entryKey: entryKey,
+    entryDir: entryDir,
+    typeTag: typeTag,
+    title: title,
+    baseName: title,
+    kind: MuxJobKind.merge,
+    videoPath: videoPath,
+    audioPath: audioPath,
+    videoSize: videoSize,
+    videoMtimeMs: 1,
+    audioSize: audioSize,
+    audioMtimeMs: 1,
+    containerStrategy: MuxContainerStrategy.auto,
+    conflictPolicy: MuxConflictPolicy.rename,
+    sourceFingerprint: sourceFingerprint,
+    auto: false,
+    status: status,
+    container: container,
+    skipped: skipped,
+    savedName: savedName,
+    errorCode: errorCode,
+    errorMessage: errorMessage,
+    createdAt: 1,
+    updatedAt: 1,
+  );
+  job.failedContainers.addAll(failedContainers);
+  job.fallbackUsed = fallbackUsed;
+  return job;
+}
 
 List<MuxEnqueueResult?> currentResults = [];
