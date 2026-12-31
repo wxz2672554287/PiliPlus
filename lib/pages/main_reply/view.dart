@@ -114,8 +114,12 @@ class _MainReplyPageState extends State<MainReplyPage>
   }
 
   Widget _buildBody(LoadingState<List<ReplyInfo>?> loadingState) {
-    if (loadingState case Success(:final response) when response != null) {
-      _replyCardCache.trim(response.length);
+    switch (loadingState) {
+      case Success(:final response)
+          when response != null && response.isNotEmpty:
+        _replyCardCache.trim(response.length);
+      default:
+        _replyCardCache.clear();
     }
     return switch (loadingState) {
       Loading() => const SliverPrototypeExtentList(

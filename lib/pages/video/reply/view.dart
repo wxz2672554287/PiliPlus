@@ -153,6 +153,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   Widget _buildBody(LoadingState<List<ReplyInfo>?> loadingState) {
     switch (loadingState) {
       case Loading():
+        _replyCardCache.clear();
         return const SliverPrototypeExtentList(
           prototypeItem: VideoReplySkeleton(),
           delegate: SliverSingleChildDelegate(
@@ -222,6 +223,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
           );
         }
 
+        _replyCardCache.clear();
         final child = emptyWidget();
         if (controller.voteCard case final voteCard?) {
           return SliverMainAxisGroup(
@@ -235,6 +237,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
         }
         return child;
       case Error(:final errMsg):
+        _replyCardCache.clear();
         return HttpError(
           errMsg: errMsg,
           onReload: controller.onReload,
