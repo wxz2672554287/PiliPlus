@@ -13,10 +13,24 @@ Pod::Spec.new do |s|
   s.preserve_paths = 'libpili_mux.a', 'PiliMux.xcframework'
 
   # The archive is only referenced from Dart FFI (no Objective-C/Swift symbol
-  # reference exists at link time), so force-load it into the Runner target
-  # to keep pili_mux_* exported for DynamicLibrary.process() lookup.
+  # reference exists at link time). -force_load pulls every archive member
+  # into the Runner link, and -Wl,-u,_pili_mux_* marks every C entry point as
+  # a linker root so Release DEAD_CODE_STRIPPING cannot strip it (force_load
+  # alone still lets dead-strip remove unreferenced C functions).
   pili_mux_lib = File.expand_path('libpili_mux.a', __dir__)
+  pili_mux_roots = %w[
+    pili_mux_version
+    pili_mux_create
+    pili_mux_start
+    pili_mux_poll
+    pili_mux_get_progress
+    pili_mux_get_error
+    pili_mux_cancel
+    pili_mux_destroy
+    pili_mux_set_cancel_flag
+    pili_mux_probe
+  ].map { |symbol| '-Wl,-u,_' + symbol }.join(' ')
   s.user_target_xcconfig = {
-    'OTHER_LDFLAGS' => '$(inherited) -force_load "' + pili_mux_lib + '"',
+    'OTHER_LDFLAGS' => '$(inherited) -force_load "' + pili_mux_lib + '" ' + pili_mux_roots,
   }
 end

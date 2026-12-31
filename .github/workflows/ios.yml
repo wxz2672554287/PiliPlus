@@ -46,6 +46,27 @@ jobs:
           find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
           zip -r9 PiliPlus_ios_${{env.version}}.ipa Payload/Runner.app
 
+      - name: Verify pili_mux symbols in Runner (diagnostic)
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          echo "--- Podfile.lock pili_mux"
+          grep -n -A3 -B1 "pili_mux" ios/Podfile.lock
+          echo "--- Pods-Runner.release.xcconfig OTHER_LDFLAGS"
+          grep -n "OTHER_LDFLAGS" "ios/Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+          echo "--- Runner project pili_mux/OTHER_LDFLAGS"
+          grep -nE "pili_mux|OTHER_LDFLAGS" ios/Runner.xcodeproj/project.pbxproj | head -40
+          RUNNER=build/ios/iphoneos/Runner.app/Runner
+          if [ -f "$RUNNER" ]; then
+            echo "--- Runner pili_mux symbols"
+            nm -gU "$RUNNER" | grep "_pili_mux_"
+            echo "pili_mux symbol count: $(nm -gU "$RUNNER" | grep -c "_pili_mux_")"
+            echo "pili_mux strings count: $(strings -a "$RUNNER" | grep -c "pili_mux")"
+          else
+            echo "Runner binary not found at $RUNNER"
+          fi
+
       - name: Release
         if: ${{ github.event.inputs.tag != '' }}
         uses: softprops/action-gh-release@v3

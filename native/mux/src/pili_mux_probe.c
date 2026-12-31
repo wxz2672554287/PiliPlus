@@ -52,7 +52,7 @@ const char *pili_codec_name(int codec_id)
     }
 }
 
-const char *pili_mux_version(void)
+PILI_MUX_API const char *pili_mux_version(void)
 {
     return av_version_info();
 }
@@ -193,7 +193,7 @@ int32_t pili_probe_impl(const char *path, pili_mux_probe_result *out,
     return PILI_MUX_OK;
 }
 
-int32_t pili_mux_probe(const char *path, pili_mux_probe_result *out,
+PILI_MUX_API int32_t pili_mux_probe(const char *path, pili_mux_probe_result *out,
                        char *errbuf, int32_t errbuf_size)
 {
     return pili_probe_impl(path, out, errbuf, errbuf_size);
