@@ -40,6 +40,7 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final pages = _homeController.tabs.map((e) => e.page).toList(growable: false);
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
@@ -83,7 +84,17 @@ class _HomePageState extends CommonPageState<HomePage>
           child: onBuild(
             tabBarView(
               controller: _homeController.tabController,
-              children: _homeController.tabs.map((e) => e.page).toList(),
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  ListenableBuilder(
+                    listenable: _homeController.tabController,
+                    builder: (context, child) => TickerMode(
+                      enabled: _homeController.tabController.index == i,
+                      child: child!,
+                    ),
+                    child: pages[i],
+                  ),
+              ],
             ),
           ),
         ),
