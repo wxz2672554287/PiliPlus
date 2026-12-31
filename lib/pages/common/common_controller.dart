@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:easy_debounce/easy_throttle.dart';
@@ -44,7 +45,7 @@ mixin ScrollOrRefreshMixin {
 abstract class CommonController<R, T> extends GetxController
     with ScrollOrRefreshMixin {
   @override
-  final ScrollController scrollController = ScrollController();
+  final ScrollController scrollController = newPiliScrollController();
 
   bool isLoading = false;
   Rx<LoadingState> get loadingState;
