@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
+import 'package:PiliPlus/utils/perf/ui_gpu_flags.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
@@ -51,7 +52,9 @@ abstract final class ThemeUtils {
     required ColorScheme colorScheme,
     required bool isDynamic,
     bool isDark = false,
+    bool? flatCards,
   }) {
+    final useFlatCards = flatCards ?? UiGpuFlags.flatCards;
     final fontWeight = Pref.appFontWeight;
     final customFont = FontUtils.fontFamily;
     // TODO: remove in next flutter stable
@@ -134,10 +137,19 @@ abstract final class ThemeUtils {
         surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
       ),
       cardTheme: CardThemeData(
-        elevation: 1,
+        elevation: useFlatCards ? 0 : 1,
+        color: useFlatCards
+            ? ElevationOverlay.applySurfaceTint(
+                colorScheme.surfaceContainerLow,
+                isDark ? colorScheme.onSurfaceVariant : null,
+                1,
+              )
+            : null,
         margin: EdgeInsets.zero,
         shadowColor: Colors.transparent,
-        surfaceTintColor: isDark ? colorScheme.onSurfaceVariant : null,
+        surfaceTintColor: useFlatCards
+            ? null
+            : (isDark ? colorScheme.onSurfaceVariant : null),
       ),
       progressIndicatorTheme: isDark
           ? ProgressIndicatorThemeData(

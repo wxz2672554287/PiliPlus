@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
+import 'package:PiliPlus/utils/perf/ui_gpu_flags.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,10 +69,30 @@ class NetworkImgLayer extends StatelessWidget {
   static const Duration avatarFadeInDuration = Duration(milliseconds: 120);
 
   /// 实际生效的淡入时长：显式传入（含 [Duration.zero]）优先；
-  /// 未显式传入时头像默认 120ms，其它类型默认 60ms。
-  Duration get effectiveFadeInDuration =>
-      fadeInDuration ??
-      (type == .avatar ? avatarFadeInDuration : defaultFadeInDuration);
+  /// 未显式传入时头像默认 120ms，其它类型默认 60ms；
+  /// [UiGpuFlags.zeroImageFade] 开启时统一为 [Duration.zero]。
+  Duration get effectiveFadeInDuration => resolveFadeInDuration(
+    type: type,
+    configured: fadeInDuration,
+  );
+
+  /// 解析实际生效的淡入时长：显式传入值（含 [Duration.zero]）优先；
+  /// 未显式传入时头像默认 120ms，其它类型默认 60ms；
+  /// [disableFade]（默认读 [UiGpuFlags.zeroImageFade]）开启时统一为 0，
+  /// 用于 UI 帧率 A/B 时消除图片淡入期间的 opacity 合成层。
+  static Duration resolveFadeInDuration({
+    required ImageType type,
+    required Duration? configured,
+    bool? disableFade,
+  }) {
+    if (disableFade ?? UiGpuFlags.zeroImageFade) {
+      return Duration.zero;
+    }
+    return configured ??
+        (type == ImageType.avatar
+            ? avatarFadeInDuration
+            : defaultFadeInDuration);
+  }
 
   @override
   Widget build(BuildContext context) {
