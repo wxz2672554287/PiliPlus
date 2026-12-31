@@ -33,6 +33,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // https://github.com/flutter/flutter/issues/191069
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
+  // Opt-in Impeller for UI raster A/B experiments:
+  //   PILIPLUS_IMPELLER=1|true|on
+  // Default stays Disabled (Skia + ANGLE/D3D11) to keep the current behavior.
+  if (const char* impeller = std::getenv("PILIPLUS_IMPELLER")) {
+    std::string value(impeller);
+    for (auto& c : value) {
+      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (value == "1" || value == "true" || value == "on") {
+      project.set_impeller_switch(flutter::ImpellerSwitch::Enabled);
+    }
+  }
+
   // Optional GPU preference override for hybrid-graphics machines:
   //   PILIPLUS_GPU_PREFERENCE=high|low
   // Kept opt-in (default: no preference). media_kit creates its own ANGLE
