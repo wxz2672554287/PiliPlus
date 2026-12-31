@@ -662,7 +662,8 @@ class HeaderControlState extends State<HeaderControl>
     BuildContext context, {
     required NativePlayer player,
   }) {
-    final hwdec = player.getProperty('hwdec-current');
+    final hwdecCurrent = player.getProperty('hwdec-current');
+    final hwdecOption = player.getProperty('hwdec');
     final volume = player.getProperty('volume');
     showDialog(
       context: context,
@@ -735,9 +736,17 @@ class HeaderControlState extends State<HeaderControl>
                     ),
                     ListTile(
                       dense: true,
-                      title: const Text('hwdec'),
-                      subtitle: Text(hwdec),
-                      onTap: () => Utils.copyText('hwdec\n$hwdec'),
+                      title: const Text('hwdec (configured)'),
+                      subtitle: Text(hwdecOption),
+                      onTap: () =>
+                          Utils.copyText('hwdec (configured)\n$hwdecOption'),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: const Text('hwdec-current (active)'),
+                      subtitle: Text(hwdecCurrent),
+                      onTap: () =>
+                          Utils.copyText('hwdec-current\n$hwdecCurrent'),
                     ),
                   ],
                 ),
