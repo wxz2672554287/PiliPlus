@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/smooth_scroll/nested_smooth_scroll.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -215,7 +216,8 @@ void main() {
       await _wheel(tester, 10000);
       await tester.pumpAndSettle();
       final total = _combined(key);
-      final maxExtent = key.currentState!.outerController.position.maxScrollExtent +
+      final maxExtent =
+          key.currentState!.outerController.position.maxScrollExtent +
           key.currentState!.innerPositions.first.maxScrollExtent;
       expect(total, closeTo(maxExtent, 1.0));
       expect(total, greaterThan(1000));
@@ -258,7 +260,10 @@ void main() {
       final beforeDrag = _combined(key);
       expect(beforeDrag, greaterThan(0));
 
-      await tester.drag(find.byKey(const Key('extended-inner')), const Offset(0, -80));
+      await tester.drag(
+        find.byKey(const Key('extended-inner')),
+        const Offset(0, -80),
+      );
       await tester.pump();
       final afterDrag = _combined(key);
       expect(afterDrag, greaterThan(beforeDrag));
@@ -298,7 +303,8 @@ void main() {
       // 触发一次布局变化（缩小头部），确认不会越界/崩溃
       await tester.pumpWidget(_extendedApp(key));
       await tester.pumpAndSettle();
-      final maxExtent = key.currentState!.outerController.position.maxScrollExtent +
+      final maxExtent =
+          key.currentState!.outerController.position.maxScrollExtent +
           key.currentState!.innerPositions.first.maxScrollExtent;
       expect(_combined(key), lessThanOrEqualTo(maxExtent + 0.01));
     });
@@ -327,6 +333,124 @@ void main() {
       expect(_combinedStandard(key), lessThanOrEqualTo(turning + 0.01));
       await tester.pumpAndSettle();
       expect(_combinedStandard(key), closeTo(100, 0.6));
+    });
+  });
+
+  group('嵌套平滑滚轮 UserScrollNotification 语义', () {
+    testWidgets('滚轮驱动发出方向通知并同步 isScrollingNotifier 起止', (
+      tester,
+    ) async {
+      final key = GlobalKey<ExtendedNestedScrollViewState>();
+      final notifications = <UserScrollNotification>[];
+      await tester.pumpWidget(
+        NotificationListener<UserScrollNotification>(
+          onNotification: (notification) {
+            notifications.add(notification);
+            return false;
+          },
+          child: _extendedApp(key),
+        ),
+      );
+      final state = key.currentState!;
+      final outer = state.outerController.position;
+      final inner = state.innerPositions.first;
+      expect(notifications, isEmpty);
+      expect(outer.isScrollingNotifier.value, isFalse);
+      expect(inner.isScrollingNotifier.value, isFalse);
+
+      // 滚轮向下（delta>0）→ reverse；立即发 UserScrollNotification，不依赖 tick
+      await _wheel(tester, 100);
+      final reverseCount = notifications
+          .where((n) => n.direction == ScrollDirection.reverse)
+          .length;
+      expect(reverseCount, greaterThanOrEqualTo(2));
+      expect(
+        notifications.where((n) => n.direction == ScrollDirection.forward),
+        isEmpty,
+      );
+      expect(
+        notifications.where((n) => n.direction == ScrollDirection.idle),
+        isEmpty,
+      );
+      expect(outer.isScrollingNotifier.value, isTrue);
+      expect(inner.isScrollingNotifier.value, isTrue);
+
+      // 多帧推进不应重复发同方向通知，也不应提前发 idle
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_combined(key), greaterThan(0));
+      expect(
+        notifications
+            .where((n) => n.direction == ScrollDirection.reverse)
+            .length,
+        reverseCount,
+        reason: '同方向动画期间不应每帧重复 UserScrollNotification',
+      );
+      expect(
+        notifications.where((n) => n.direction == ScrollDirection.idle),
+        isEmpty,
+      );
+      expect(outer.isScrollingNotifier.value, isTrue);
+      expect(inner.isScrollingNotifier.value, isTrue);
+
+      // 反向：发 forward 通知，滚动状态保持
+      await _wheel(tester, -40);
+      expect(
+        notifications.where((n) => n.direction == ScrollDirection.forward),
+        isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(outer.isScrollingNotifier.value, isTrue);
+      expect(inner.isScrollingNotifier.value, isTrue);
+
+      // 静止收敛：通知器复位并补发 idle
+      await tester.pumpAndSettle();
+      final idleCount = notifications
+          .where((n) => n.direction == ScrollDirection.idle)
+          .length;
+      expect(idleCount, greaterThanOrEqualTo(2));
+      expect(notifications.last.direction, ScrollDirection.idle);
+      expect(outer.isScrollingNotifier.value, isFalse);
+      expect(inner.isScrollingNotifier.value, isFalse);
+
+      // 空闲后不重复发 idle / 噪声
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        notifications.where((n) => n.direction == ScrollDirection.idle).length,
+        idleCount,
+      );
+    });
+
+    testWidgets('标准 NestedScrollView 滚轮同样发方向通知并复位', (
+      tester,
+    ) async {
+      final key = GlobalKey<NestedScrollViewState>();
+      final notifications = <UserScrollNotification>[];
+      await tester.pumpWidget(
+        NotificationListener<UserScrollNotification>(
+          onNotification: (notification) {
+            notifications.add(notification);
+            return false;
+          },
+          child: _standardApp(key),
+        ),
+      );
+      final state = key.currentState!;
+      final outer = state.outerController.position;
+      final inner = state.innerController.position;
+
+      await _wheel(tester, 100);
+      expect(
+        notifications.where((n) => n.direction == ScrollDirection.reverse),
+        isNotEmpty,
+      );
+      expect(outer.isScrollingNotifier.value, isTrue);
+      expect(inner.isScrollingNotifier.value, isTrue);
+
+      await tester.pumpAndSettle();
+      expect(notifications.last.direction, ScrollDirection.idle);
+      expect(outer.isScrollingNotifier.value, isFalse);
+      expect(inner.isScrollingNotifier.value, isFalse);
     });
   });
 }

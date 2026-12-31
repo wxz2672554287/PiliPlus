@@ -55,10 +55,11 @@ class NestedSmoothWheelDriver {
 
   late final Ticker _ticker;
 
-  static final SpringDescription _spring = SpringDescription.withDurationAndBounce(
-    duration: kPiliWheelDuration,
-    bounce: kPiliWheelBounce,
-  );
+  static final SpringDescription _spring =
+      SpringDescription.withDurationAndBounce(
+        duration: kPiliWheelDuration,
+        bounce: kPiliWheelBounce,
+      );
 
   static const Tolerance _tolerance = Tolerance(
     distance: 0.5,
@@ -73,6 +74,9 @@ class NestedSmoothWheelDriver {
   double? _lastApplied;
   SpringSimulation? _simulation;
   Duration _lastTickElapsed = Duration.zero;
+  ScrollDirection _userScrollDirection = ScrollDirection.idle;
+  final Set<ScrollPosition> _scrollNotifiedPositions = <ScrollPosition>{};
+  bool _scrollStateSyncScheduled = false;
 
   bool get isAnimating => _active;
 
@@ -143,6 +147,10 @@ class NestedSmoothWheelDriver {
       _target,
       _v,
       tolerance: _tolerance,
+    );
+    _notifyUserScroll(
+      handle,
+      delta < 0 ? ScrollDirection.forward : ScrollDirection.reverse,
     );
     if (!_active) {
       _active = true;
@@ -223,12 +231,17 @@ class NestedSmoothWheelDriver {
     double outerMax,
     double x,
   ) {
+    if (_userScrollDirection != ScrollDirection.idle) {
+      // 同步中途新进入 active 的内层 position（只发新 position，不重复发方向）。
+      _notifyUserScroll(handle, _userScrollDirection);
+    }
     final outerTarget = math.min(x, outerMax);
     final innerTarget = math.max(0.0, x - outerMax);
     _localJumpTo(outer, outer.minScrollExtent + outerTarget);
     for (final position in handle.activeInnerPositions) {
       _localJumpTo(position, position.minScrollExtent + innerTarget);
     }
+    _scheduleScrollStateSync(handle);
   }
 
   void _finish() {
@@ -237,6 +250,7 @@ class NestedSmoothWheelDriver {
     _simulation = null;
     _lastApplied = null;
     if (_ticker.isActive) _ticker.stop();
+    _endUserScroll();
   }
 
   void _cancel() => _finish();
@@ -252,6 +266,75 @@ class NestedSmoothWheelDriver {
     // 的私有实现）都公开了 localJumpTo；这里避免依赖其私有类型。
     final dynamic target = position;
     target.localJumpTo(value);
+  }
+
+  static Iterable<ScrollPosition> _positionsOf(
+    NestedScrollHandle handle,
+  ) sync* {
+    yield* handle.outer.positions;
+    yield* handle.activeInnerPositions;
+  }
+
+  /// 同步用户滚动方向与 isScrollingNotifier，语义对齐原生
+  /// `_NestedScrollCoordinator.pointerScroll`：方向变化时对 outer 与
+  /// activeInnerPositions 补发 didUpdateScrollDirection（UserScrollNotification），
+  /// 动画期间通知器保持 true；同方向不重复发通知，避免每帧噪声。
+  void _notifyUserScroll(NestedScrollHandle handle, ScrollDirection direction) {
+    if (direction == ScrollDirection.idle) return;
+    final directionChanged = _userScrollDirection != direction;
+    _userScrollDirection = direction;
+    for (final position in _positionsOf(handle)) {
+      final isNewPosition = _scrollNotifiedPositions.add(position);
+      if (directionChanged || isNewPosition) {
+        position.didUpdateScrollDirection(direction);
+      }
+      if (!position.isScrollingNotifier.value) {
+        position.isScrollingNotifier.value = true;
+      }
+    }
+  }
+
+  /// extended_nested_scroll_view 的内层 position 在布局阶段
+  /// （IdleScrollActivity.applyNewDimensions -> goBallistic）会用 Idle 活动
+  /// 重置 isScrollingNotifier；在帧末确认一次滚动状态，保证动画期间保持 true。
+  /// 方向未变化时只补通知器，不重复发 UserScrollNotification。
+  void _scheduleScrollStateSync(NestedScrollHandle handle) {
+    if (_scrollStateSyncScheduled) return;
+    _scrollStateSyncScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _scrollStateSyncScheduled = false;
+      if (!_active) return;
+      final direction = _userScrollDirection;
+      if (direction == ScrollDirection.idle) return;
+      try {
+        _notifyUserScroll(handle, direction);
+      } catch (_) {
+        // position 在帧回调前被销毁时忽略。
+      }
+    });
+  }
+
+  void _endUserScroll() {
+    final positions = _scrollNotifiedPositions.toList(growable: false);
+    _scrollNotifiedPositions.clear();
+    final hadDirection = _userScrollDirection != ScrollDirection.idle;
+    _userScrollDirection = ScrollDirection.idle;
+    if (positions.isEmpty) return;
+    for (final position in positions) {
+      try {
+        // 外部拖拽接管时 position 的用户方向已非 idle，不能把它的状态改回 idle。
+        // 用公开的 userScrollDirection，避免访问 protected 的 activity。
+        if (position.userScrollDirection != ScrollDirection.idle) continue;
+        if (position.isScrollingNotifier.value) {
+          position.isScrollingNotifier.value = false;
+        }
+        if (hadDirection) {
+          position.didUpdateScrollDirection(ScrollDirection.idle);
+        }
+      } catch (_) {
+        // position 可能随页面销毁已 dispose，忽略。
+      }
+    }
   }
 
   static _NestedMetrics? _readMetrics(NestedScrollHandle handle) {
@@ -347,8 +430,7 @@ class _SmoothNestedScrollScopeState extends State<SmoothNestedScrollScope>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (widget.controllers == null) {
-      _standardState =
-          context.findAncestorStateOfType<NestedScrollViewState>();
+      _standardState = context.findAncestorStateOfType<NestedScrollViewState>();
     }
   }
 
@@ -356,8 +438,7 @@ class _SmoothNestedScrollScopeState extends State<SmoothNestedScrollScope>
   void didUpdateWidget(SmoothNestedScrollScope oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controllers == null && _standardState == null) {
-      _standardState =
-          context.findAncestorStateOfType<NestedScrollViewState>();
+      _standardState = context.findAncestorStateOfType<NestedScrollViewState>();
     }
   }
 

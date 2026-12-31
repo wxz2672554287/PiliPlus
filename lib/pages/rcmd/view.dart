@@ -89,19 +89,21 @@ class _RcmdPageState extends State<RcmdPage>
     ColorScheme colorScheme,
     LoadingState<List<dynamic>?> loadingState,
   ) {
-    return switch (loadingState) {
-      Loading() => _buildSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? _buildGrid(response, colorScheme)
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
+    switch (loadingState) {
+      case Loading():
+        _cardCache.clear();
+        return _buildSkeleton;
+      case Success(:final response)
+          when response != null && response.isNotEmpty:
+        return _buildGrid(response, colorScheme);
+      case Success():
+        _cardCache.clear();
+        return HttpError(onReload: controller.onReload);
+      case Error(:final errMsg):
+        _cardCache.clear();
+        return HttpError(errMsg: errMsg, onReload: controller.onReload);
+    }
   }
-
 
   Widget _buildGrid(List response, ColorScheme colorScheme) {
     final itemCount = controller.lastRefreshAt != null

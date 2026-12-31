@@ -10,6 +10,35 @@
 #include "flutter_window.h"
 #include "utils.h"
 
+namespace {
+
+// Reads an environment variable without the deprecated CRT std::getenv
+// (MSVC /WX reports C4996 for getenv). Returns an empty string when unset,
+// empty, or longer than the Win32 API can report.
+std::string ReadEnvironmentVariable(const char* name) {
+  const DWORD size = ::GetEnvironmentVariableA(name, nullptr, 0);
+  if (size == 0) {
+    return std::string();
+  }
+  std::string value(size, '\0');
+  const DWORD written =
+      ::GetEnvironmentVariableA(name, &value[0], size);
+  if (written == 0 || written >= size) {
+    return std::string();
+  }
+  value.resize(written);
+  return value;
+}
+
+std::string ToLowerAscii(std::string value) {
+  for (auto& c : value) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+  return value;
+}
+
+}  // namespace
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   if (SendAppLinkToInstance()) {
@@ -36,14 +65,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Opt-in Impeller for UI raster A/B experiments:
   //   PILIPLUS_IMPELLER=1|true|on
   // Default stays Disabled (Skia + ANGLE/D3D11) to keep the current behavior.
-  if (const char* impeller = std::getenv("PILIPLUS_IMPELLER")) {
-    std::string value(impeller);
-    for (auto& c : value) {
-      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    if (value == "1" || value == "true" || value == "on") {
-      project.set_impeller_switch(flutter::ImpellerSwitch::Enabled);
-    }
+  const std::string impeller =
+      ToLowerAscii(ReadEnvironmentVariable("PILIPLUS_IMPELLER"));
+  if (impeller == "1" || impeller == "true" || impeller == "on") {
+    project.set_impeller_switch(flutter::ImpellerSwitch::Enabled);
   }
 
   // Optional GPU preference override for hybrid-graphics machines:
@@ -51,17 +76,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Kept opt-in (default: no preference). media_kit creates its own ANGLE
   // D3D11 device on the default adapter, so forcing the Flutter engine onto a
   // different adapter may break shared-texture video rendering.
-  if (const char* gpu_pref = std::getenv("PILIPLUS_GPU_PREFERENCE")) {
-    std::string value(gpu_pref);
-    for (auto& c : value) {
-      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    if (value == "high") {
-      project.set_gpu_preference(
-          flutter::GpuPreference::HighPerformancePreference);
-    } else if (value == "low") {
-      project.set_gpu_preference(flutter::GpuPreference::LowPowerPreference);
-    }
+  const std::string gpu_pref =
+      ToLowerAscii(ReadEnvironmentVariable("PILIPLUS_GPU_PREFERENCE"));
+  if (gpu_pref == "high") {
+    project.set_gpu_preference(
+        flutter::GpuPreference::HighPerformancePreference);
+  } else if (gpu_pref == "low") {
+    project.set_gpu_preference(flutter::GpuPreference::LowPowerPreference);
   }
 
   std::vector<std::string> command_line_arguments =
