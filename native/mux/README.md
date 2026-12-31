@@ -80,7 +80,7 @@ Android 仅 arm64-v8a 提供 `libpili_mux.so`；armeabi-v7a / x86_64 APK 未包�
 ### iOS
 1. 构建前运行 `build_ios.sh`，生成并复制 `ios/pili_mux/libpili_mux.a` 与 `PiliMux.xcframework`。
 2. `ios/Podfile` 在检测到 `libpili_mux.a` 时自动加入本地 pod `pili_mux`（`ios/pili_mux/pili_mux.podspec`）。
-3. Podspec 通过 `user_target_xcconfig` 给 Runner 加 `-force_load <abs path>/libpili_mux.a`，使 `pili_mux_*` 符号保留在可执行文件中；Dart 用 `DynamicLibrary.process()` 查找。
+3. Podspec 通过 `user_target_xcconfig` 给 Runner 加 `-force_load <abs path>/libpili_mux.a` 以及 `-Wl,-u,_pili_mux_<入口>`（全部 10 个 C 入口）。`-force_load` 把归档全部成员拉入链接，`-u` 把这些入口标记为链接根，防止 Release 的 `DEAD_CODE_STRIPPING` 将无原生引用的 C 函数剥离；Dart 用 `DynamicLibrary.process()` 查找 `pili_mux_*`。导出函数定义与头文件均带 `PILI_MUX_API`（default visibility），不会被 `-fvisibility=hidden` 隐藏。
 4. 若缺少 `libpili_mux.a`，Podfile 跳过 pod，构建仍可进行，但运行时 FFI 抛 `engine_unavailable`。**未实现 AVFoundation passthrough 降级**（见交付报告未完成项；静态链接受阻时需补实现，且须对 FLAC/MKV/DV 明确抛不支持错误）。
 5. 当前仓库未提交 iOS 二进制；CI macOS runner 上由 `build_ios.sh` 现场构建，iOS 14+ 兼容性与链接需在 CI/真机验证。
 

@@ -175,7 +175,7 @@ static int same_path(const char *a, const char *b)
 #endif
 }
 
-void pili_mux_set_cancel_flag(int32_t *flag, int32_t value)
+PILI_MUX_API void pili_mux_set_cancel_flag(int32_t *flag, int32_t value)
 {
     if (flag)
         atomic_store_explicit((_Atomic int32_t *)flag, value, memory_order_relaxed);
@@ -191,7 +191,7 @@ static int is_canceled(pili_mux_handle *h)
     return 0;
 }
 
-pili_mux_handle *pili_mux_create(const char *const *inputs, int32_t input_count,
+PILI_MUX_API pili_mux_handle *pili_mux_create(const char *const *inputs, int32_t input_count,
     const char *output_path, const char *container, int32_t *cancel_flag,
     char *errbuf, int32_t errbuf_size)
 {
@@ -1046,7 +1046,7 @@ static void *mux_thread_entry(void *arg)
 }
 #endif
 
-int32_t pili_mux_start(pili_mux_handle *h)
+PILI_MUX_API int32_t pili_mux_start(pili_mux_handle *h)
 {
     if (!h)
         return PILI_MUX_ERR_INVALID_ARG;
@@ -1074,14 +1074,14 @@ int32_t pili_mux_start(pili_mux_handle *h)
     return PILI_MUX_OK;
 }
 
-int32_t pili_mux_poll(pili_mux_handle *h)
+PILI_MUX_API int32_t pili_mux_poll(pili_mux_handle *h)
 {
     if (!h)
         return PILI_MUX_STATUS_FAILED;
     return atomic_load_explicit(&h->status, memory_order_acquire);
 }
 
-void pili_mux_get_progress(pili_mux_handle *h, int64_t *written, int64_t *total)
+PILI_MUX_API void pili_mux_get_progress(pili_mux_handle *h, int64_t *written, int64_t *total)
 {
     int64_t w = 0, t = 0;
     if (h) {
@@ -1094,7 +1094,7 @@ void pili_mux_get_progress(pili_mux_handle *h, int64_t *written, int64_t *total)
         *total = t;
 }
 
-int32_t pili_mux_get_error(pili_mux_handle *h, char *errbuf, int32_t errbuf_size)
+PILI_MUX_API int32_t pili_mux_get_error(pili_mux_handle *h, char *errbuf, int32_t errbuf_size)
 {
     if (!h) {
         if (errbuf && errbuf_size > 0)
@@ -1108,13 +1108,13 @@ int32_t pili_mux_get_error(pili_mux_handle *h, char *errbuf, int32_t errbuf_size
     return h->err_code;
 }
 
-void pili_mux_cancel(pili_mux_handle *h)
+PILI_MUX_API void pili_mux_cancel(pili_mux_handle *h)
 {
     if (h)
         atomic_store_explicit(&h->cancel_requested, 1, memory_order_relaxed);
 }
 
-void pili_mux_destroy(pili_mux_handle *h)
+PILI_MUX_API void pili_mux_destroy(pili_mux_handle *h)
 {
     int i;
     if (!h)
