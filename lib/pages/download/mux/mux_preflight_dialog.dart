@@ -85,9 +85,15 @@ class _MuxPreflightDialogState extends State<MuxPreflightDialog> {
 
   Future<void> _pickLocation() async {
     if (_submitting) return;
-    final res = await widget.service.pickLocation(
-      initialDirectory: _location.path,
-    );
+    MuxPickResult res;
+    try {
+      res = await widget.service.pickLocation(
+        initialDirectory: _location.path,
+      );
+    } catch (e) {
+      if (mounted) _toast('无法打开位置选择器：\$e');
+      return;
+    }
     if (!mounted) return;
     if (res.canceled || res.location == null) {
       // 选择器取消不算失败：保持原位置与任务状态。
