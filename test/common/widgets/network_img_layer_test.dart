@@ -4,17 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('NetworkImgLayer fadeInDuration', () {
-    test('未显式传入：普通/自适应默认 60ms，头像默认 120ms', () {
+    test('未显式传入：默认不淡入（普通/自适应/头像均为 0）', () {
       const normal = NetworkImgLayer(src: 'x', width: 10, height: 10);
       expect(normal.fadeInDuration, isNull);
-      expect(normal.effectiveFadeInDuration, const Duration(milliseconds: 60));
+      expect(normal.effectiveFadeInDuration, Duration.zero);
 
       const adaptive = NetworkImgLayer.adaptive(src: 'x');
       expect(adaptive.fadeInDuration, isNull);
-      expect(
-        adaptive.effectiveFadeInDuration,
-        const Duration(milliseconds: 60),
-      );
+      expect(adaptive.effectiveFadeInDuration, Duration.zero);
 
       const avatar = NetworkImgLayer(
         src: 'x',
@@ -23,14 +20,9 @@ void main() {
         type: ImageType.avatar,
       );
       expect(avatar.fadeInDuration, isNull);
-      expect(
-        avatar.effectiveFadeInDuration,
-        NetworkImgLayer.avatarFadeInDuration,
-      );
-      expect(
-        NetworkImgLayer.avatarFadeInDuration,
-        const Duration(milliseconds: 120),
-      );
+      expect(avatar.effectiveFadeInDuration, Duration.zero);
+      expect(NetworkImgLayer.defaultFadeInDuration, Duration.zero);
+      expect(NetworkImgLayer.avatarFadeInDuration, Duration.zero);
     });
 
     test('显式传入按传入值生效（含 Duration.zero 与 120ms）', () {

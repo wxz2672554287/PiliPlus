@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/indexed_widget_cache.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_h.dart';
@@ -11,6 +12,7 @@ import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/hot/controller.dart';
 import 'package:PiliPlus/pages/rank/view.dart';
 import 'package:PiliPlus/utils/grid.dart';
+import 'package:PiliPlus/utils/perf/ui_gpu_flags.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +27,9 @@ class HotPage extends StatefulWidget {
 class _HotPageState extends State<HotPage>
     with AutomaticKeepAliveClientMixin, GridMixin {
   final HotController controller = Get.put(HotController());
+
+  /// 分页追加时复用已构建的卡片 Widget，只构建新增区间（与 RcmdPage 相同策略）。
+  final _cardCache = IndexedWidgetCache();
 
   @override
   bool get wantKeepAlive => true;
@@ -65,6 +70,7 @@ class _HotPageState extends State<HotPage>
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         controller: controller.scrollController,
+        scrollCacheExtent: UiGpuFlags.scrollCacheExtent,
         slivers: [
           if (Pref.showHotRcmd)
             SliverToBoxAdapter(
@@ -123,30 +129,44 @@ class _HotPageState extends State<HotPage>
   }
 
   Widget _buildBody(LoadingState<List<HotVideoItemModel>?> loadingState) {
-    return switch (loadingState) {
-      Loading() => gridSkeleton,
-      Success(:final response) =>
-        response != null && response.isNotEmpty
-            ? SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    controller.onLoadMore();
-                  }
-                  return VideoCardH(
-                    videoItem: response[index],
-                    onRemove: () => controller.loadingState
-                      ..value.data!.removeAt(index)
-                      ..refresh(),
-                  );
-                },
-                itemCount: response.length,
-              )
-            : HttpError(onReload: controller.onReload),
-      Error(:final errMsg) => HttpError(
-        errMsg: errMsg,
-        onReload: controller.onReload,
-      ),
-    };
+    switch (loadingState) {
+      case Loading():
+        _cardCache.clear();
+        return gridSkeleton;
+      case Success(:final response):
+        if (response != null && response.isNotEmpty) {
+          _cardCache.trim(response.length);
+          return SliverGrid.builder(
+            gridDelegate: gridDelegate,
+            itemCount: response.length,
+            itemBuilder: (context, index) {
+              if (index == response.length - 1) {
+                controller.onLoadMore();
+              }
+              // 分页追加只 refresh loadingState：已有索引的数据对象不变，
+              // 命中缓存返回同一个 Widget 实例时 Element 会跳过重建，
+              // 避免每次 loadMore 重建屏幕上所有 VideoCardH。
+              return _cardCache.getOrBuild(
+                index,
+                response[index],
+                builder: () => VideoCardH(
+                  videoItem: response[index],
+                  onRemove: () => controller.loadingState
+                    ..value.data!.removeAt(index)
+                    ..refresh(),
+                ),
+              );
+            },
+          );
+        }
+        _cardCache.clear();
+        return HttpError(onReload: controller.onReload);
+      case Error(:final errMsg):
+        _cardCache.clear();
+        return HttpError(
+          errMsg: errMsg,
+          onReload: controller.onReload,
+        );
+    }
   }
 }

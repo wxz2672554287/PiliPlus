@@ -1,4 +1,4 @@
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, Platform;
 
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
@@ -20,17 +20,70 @@ void main() {
       }
     });
 
+    test('defaultValue：未设置/非法值走默认，显式 0/false 关闭', () {
+      expect(UiGpuFlags.parseFlag(null, defaultValue: true), isTrue);
+      expect(UiGpuFlags.parseFlag('random', defaultValue: true), isTrue);
+      for (final v in ['0', 'false', 'FALSE', 'off', 'no', ' no ']) {
+        expect(
+          UiGpuFlags.parseFlag(v, defaultValue: true),
+          isFalse,
+          reason: 'value=$v',
+        );
+      }
+      for (final v in ['1', 'true', 'on', 'yes']) {
+        expect(UiGpuFlags.parseFlag(v, defaultValue: false), isTrue);
+      }
+    });
+
     test('环境变量名保持稳定（供 gui-tester A/B 使用）', () {
       expect(UiGpuFlags.zeroImageFadeEnv, 'PILIPLUS_UI_ZERO_IMAGE_FADE');
       expect(UiGpuFlags.flatCardsEnv, 'PILIPLUS_UI_FLAT_CARDS');
+      expect(UiGpuFlags.cacheExtentEnv, 'PILIPLUS_UI_CACHE_EXTENT');
+    });
+
+    test('flatCards 默认开启（未设置环境变量时为 true）', () {
+      // flutter test 不会注入 PILIPLUS_UI_FLAT_CARDS；若本机显式设置了该
+      // 环境变量（A/B），则只校验解析结果与开关一致。
+      final raw = Platform.environment[UiGpuFlags.flatCardsEnv];
+      expect(
+        UiGpuFlags.flatCards,
+        UiGpuFlags.parseFlag(raw, defaultValue: true),
+      );
+      if (raw == null) {
+        expect(UiGpuFlags.flatCards, isTrue);
+      }
+    });
+  });
+
+  group('UiGpuFlags.parseCacheExtent', () {
+    test('仅接受正的有限数，其余返回 null', () {
+      expect(UiGpuFlags.parseCacheExtent('500'), 500);
+      expect(UiGpuFlags.parseCacheExtent('800'), 800);
+      expect(UiGpuFlags.parseCacheExtent(' 250 '), 250);
+      expect(UiGpuFlags.parseCacheExtent('123.5'), 123.5);
+      for (final v in [
+        null,
+        '',
+        '0',
+        '-1',
+        'abc',
+        'NaN',
+        'Infinity',
+      ]) {
+        expect(
+          UiGpuFlags.parseCacheExtent(v),
+          isNull,
+          reason: 'value=$v',
+        );
+      }
     });
   });
 
   group('NetworkImgLayer.resolveFadeInDuration', () {
-    const defaultAvatar = Duration(milliseconds: 120);
-    const defaultNormal = Duration(milliseconds: 60);
+    const defaultAvatar = Duration.zero;
+    const defaultNormal = Duration.zero;
 
-    test('默认（开关关闭）：头像 120ms、其它按显式值/默认 60ms', () {
+    test('默认（开关关闭）：未显式传入不淡入，显式非零值仍然生效', () {
       expect(
         NetworkImgLayer.resolveFadeInDuration(
           type: ImageType.avatar,
@@ -50,10 +103,10 @@ void main() {
       expect(
         NetworkImgLayer.resolveFadeInDuration(
           type: ImageType.def,
-          configured: defaultNormal,
+          configured: const Duration(milliseconds: 60),
           disableFade: false,
         ),
-        defaultNormal,
+        const Duration(milliseconds: 60),
       );
       // QA 修复保留：显式传入值优先（含 0 与 120ms）
       expect(
@@ -67,10 +120,10 @@ void main() {
       expect(
         NetworkImgLayer.resolveFadeInDuration(
           type: ImageType.avatar,
-          configured: defaultAvatar,
+          configured: const Duration(milliseconds: 120),
           disableFade: false,
         ),
-        defaultAvatar,
+        const Duration(milliseconds: 120),
       );
       expect(
         NetworkImgLayer.resolveFadeInDuration(
@@ -87,8 +140,8 @@ void main() {
         for (final configured in <Duration?>[
           null,
           Duration.zero,
-          defaultNormal,
-          defaultAvatar,
+          const Duration(milliseconds: 60),
+          const Duration(milliseconds: 120),
         ]) {
           expect(
             NetworkImgLayer.resolveFadeInDuration(
@@ -103,10 +156,10 @@ void main() {
       }
     });
 
-    test('widget getter 透传解析逻辑（默认开关下与 QA 规则一致）', () {
+    test('widget getter 透传解析逻辑（默认不淡入，显式值优先）', () {
       const normal = NetworkImgLayer(src: 'x', width: 10, height: 10);
       expect(normal.fadeInDuration, isNull);
-      expect(normal.effectiveFadeInDuration, defaultNormal);
+      expect(normal.effectiveFadeInDuration, Duration.zero);
       const avatar = NetworkImgLayer(
         src: 'x',
         width: 10,
@@ -114,7 +167,7 @@ void main() {
         type: ImageType.avatar,
       );
       expect(avatar.fadeInDuration, isNull);
-      expect(avatar.effectiveFadeInDuration, defaultAvatar);
+      expect(avatar.effectiveFadeInDuration, Duration.zero);
       const explicitZeroAvatar = NetworkImgLayer(
         src: 'x',
         width: 10,
@@ -123,6 +176,16 @@ void main() {
         fadeInDuration: Duration.zero,
       );
       expect(explicitZeroAvatar.effectiveFadeInDuration, Duration.zero);
+      const explicitFade = NetworkImgLayer(
+        src: 'x',
+        width: 10,
+        height: 10,
+        fadeInDuration: Duration(milliseconds: 80),
+      );
+      expect(
+        explicitFade.effectiveFadeInDuration,
+        const Duration(milliseconds: 80),
+      );
     });
   });
 
@@ -145,7 +208,7 @@ void main() {
     });
 
     test(
-      'flatCards=false（默认）：保持 elevation=1、transparent shadow 与原 surfaceTint',
+      'flatCards=false（显式关闭 A/B）：保持 elevation=1、transparent shadow 与原 surfaceTint',
       () {
         for (final dark in [false, true]) {
           final scheme = ColorScheme.fromSeed(
@@ -168,6 +231,25 @@ void main() {
         }
       },
     );
+
+    test('未显式传入 flatCards 时跟随 UiGpuFlags.flatCards（默认扁平）', () {
+      for (final dark in [false, true]) {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: dark ? Brightness.dark : Brightness.light,
+        );
+        final theme = ThemeUtils.getThemeData(
+          colorScheme: scheme,
+          isDynamic: false,
+          isDark: dark,
+        );
+        expect(theme.cardTheme.elevation, UiGpuFlags.flatCards ? 0 : 1);
+        expect(
+          theme.cardTheme.surfaceTintColor,
+          UiGpuFlags.flatCards ? null : (dark ? scheme.onSurfaceVariant : null),
+        );
+      }
+    });
 
     test('flatCards=true：elevation=0，预混颜色与默认模式最终渲染色一致', () {
       for (final dark in [false, true]) {

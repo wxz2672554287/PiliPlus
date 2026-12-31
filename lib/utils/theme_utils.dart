@@ -54,6 +54,8 @@ abstract final class ThemeUtils {
     bool isDark = false,
     bool? flatCards,
   }) {
+    // 默认扁平卡片（elevation=0 + 等价预混色）；显式传 flatCards:false 或
+    // PILIPLUS_UI_FLAT_CARDS=0 可恢复 elevation=1 路径做 A/B。
     final useFlatCards = flatCards ?? UiGpuFlags.flatCards;
     final fontWeight = Pref.appFontWeight;
     final customFont = FontUtils.fontFamily;

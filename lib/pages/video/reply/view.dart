@@ -19,6 +19,7 @@ import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/perf/ui_gpu_flags.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -85,6 +86,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
           body: CustomScrollView(
             controller: widget.isNested ? null : controller.scrollController,
             physics: ReloadScrollPhysics(controller: controller),
+            scrollCacheExtent: UiGpuFlags.scrollCacheExtent,
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: withNestedWheelSmoothing([
               SliverFloatingHeaderWidget(
