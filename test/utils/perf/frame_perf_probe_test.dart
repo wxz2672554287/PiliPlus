@@ -49,13 +49,13 @@ void main() {
 
     test('jank 帧与丢帧统计', () {
       final acc = FramePerfAccumulator(refreshRate: 180);
-      // 帧 0：正常
-      acc.addFrame(_timing(vsyncUs: 0, buildUs: 2000, rasterUs: 1000));
-      // 帧 1：正常间隔，但 build+raster 超过 5.556ms 预算 → jank
-      acc.addFrame(_timing(vsyncUs: 5556, buildUs: 4000, rasterUs: 2000));
-      // 帧 2：间隔 11112us（2 帧预算）→ 丢 1 帧，且 jank
-      acc.addFrame(_timing(vsyncUs: 16668, buildUs: 6000, rasterUs: 1000));
-      final snap = acc.snapshot()!;
+      // 帧 0 正常；帧 1 间隔正常但 build+raster 超过预算（jank）；
+      // 帧 2 间隔 11112us（2 帧预算）→ 丢 1 帧，且 jank
+      final snap = (acc
+        ..addFrame(_timing(vsyncUs: 0, buildUs: 2000, rasterUs: 1000))
+        ..addFrame(_timing(vsyncUs: 5556, buildUs: 4000, rasterUs: 2000))
+        ..addFrame(_timing(vsyncUs: 16668, buildUs: 6000, rasterUs: 1000)))
+        .snapshot()!;
       expect(snap.jankFrames, 2);
       expect(snap.droppedFrames, 1);
       expect(snap.frames, 3);
@@ -64,14 +64,13 @@ void main() {
 
     test('空闲 gap 不计入 fps 与丢帧', () {
       final acc = FramePerfAccumulator(refreshRate: 60);
-      acc
+      // 空闲 10 秒后的首帧不计入 fps/丢帧
+      final snap = (acc
         ..addFrame(_timing(vsyncUs: 0, buildUs: 2000, rasterUs: 1000))
-        ..addFrame(_timing(vsyncUs: 16667, buildUs: 2000, rasterUs: 1000));
-      // 空闲 10 秒后的首帧
-      acc
+        ..addFrame(_timing(vsyncUs: 16667, buildUs: 2000, rasterUs: 1000))
         ..addFrame(_timing(vsyncUs: 10000000000, buildUs: 2000, rasterUs: 1000))
-        ..addFrame(_timing(vsyncUs: 10000016667, buildUs: 2000, rasterUs: 1000));
-      final snap = acc.snapshot()!;
+        ..addFrame(_timing(vsyncUs: 10000016667, buildUs: 2000, rasterUs: 1000)))
+        .snapshot()!;
       expect(snap.frames, 4);
       expect(acc.intervalCount, 2);
       expect(snap.minFps, closeTo(60, 0.2));
@@ -89,10 +88,10 @@ void main() {
 
     test('snapshot(reset: true) 清空窗口', () {
       final acc = FramePerfAccumulator(refreshRate: 60);
-      acc
+      final first = (acc
         ..addFrame(_timing(vsyncUs: 0, buildUs: 1000, rasterUs: 1000))
-        ..addFrame(_timing(vsyncUs: 16667, buildUs: 1000, rasterUs: 1000));
-      final first = acc.snapshot(reset: true)!;
+        ..addFrame(_timing(vsyncUs: 16667, buildUs: 1000, rasterUs: 1000)))
+        .snapshot(reset: true)!;
       expect(first.frames, 2);
       expect(acc.hasSamples, isFalse);
       expect(acc.snapshot(), isNull);

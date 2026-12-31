@@ -34,10 +34,10 @@ void main() {
 
   testWidgets('多个骨架同时存在不产生任何常驻动画', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: SingleChildScrollView(
           child: Column(
-            children: const [
+            children: [
               SizedBox(width: 800, height: 600, child: VideoCardVSkeleton()),
               SizedBox(width: 800, height: 600, child: VideoCardVSkeleton()),
               SizedBox(width: 800, height: 140, child: VideoReplySkeleton()),

@@ -75,13 +75,13 @@ void main() {
       expect(cache.length, 5);
       cache.trim(3);
       expect(cache.length, 3);
-      // 0..2 仍命中缓存
-      cache.getOrBuild(0, item, builder: () => throw StateError('不应重建'));
-      // 3 已被清理，需要重建
-      cache.getOrBuild(3, item, builder: () {
-        builds++;
-        return const SizedBox();
-      });
+      // 0..2 仍命中缓存；3 已被清理，需要重建
+      cache
+        ..getOrBuild(0, item, builder: () => throw StateError('不应重建'))
+        ..getOrBuild(3, item, builder: () {
+          builds++;
+          return const SizedBox();
+        });
       expect(builds, 6);
       cache.clear();
       expect(cache.length, 0);
