@@ -18,11 +18,28 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_smooth_wheel_scroll/flutter_smooth_wheel_scroll.dart'
-    show
-        CurveWheelMotion,
-        LerpWheelMotion,
-        SpringWheelMotion,
-        WheelMotion;
+    show CurveWheelMotion, LerpWheelMotion, SpringWheelMotion, WheelMotion;
+
+import 'package:PiliPlus/utils/perf/runtime_env.dart';
+
+/// 平滑滚轮为 opt-in：只有进程环境变量 `PILIPLUS_SMOOTH_SCROLL=1|true|on|yes`
+/// 才启用自定义弹簧拦截；默认走 Flutter 原生滚轮，保证滚轮在所有页面可用。
+const String kPiliSmoothScrollEnv = 'PILIPLUS_SMOOTH_SCROLL';
+
+/// 测试注入用：非 null 时覆盖环境变量判断（默认 null，生产恒读环境变量）。
+/// 使用后必须在测试 tearDown 恢复 null。
+bool? debugPiliSmoothWheelOverride;
+
+bool piliSmoothWheelEnabled() {
+  final override = debugPiliSmoothWheelOverride;
+  if (override != null) return override;
+  final value = readRuntimeEnv(kPiliSmoothScrollEnv);
+  if (value == null) return false;
+  return switch (value.trim().toLowerCase()) {
+    '1' || 'true' || 'on' || 'yes' => true,
+    _ => false,
+  };
+}
 
 /// 应用统一的鼠标滚轮弹簧参数：180ms、临界阻尼（bounce=0）。
 const Duration kPiliWheelDuration = Duration(milliseconds: 180);
@@ -123,6 +140,17 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
       super.pointerScroll(delta);
       return;
     }
+    // 重要回退：Ticker 被 TickerMode 静音时动画帧永远不会到来，若仍走弹簧
+    // activity，像素会停在原地（表现为鼠标滚轮完全失效、拖拽正常）。
+    // 每次滚轮输入先探测 vsync 新建 Ticker 的 muted 状态，静音则取消残留
+    // 弹簧并按当前像素执行原生 pointerScroll，保证滚轮始终可用。
+    if (_isVsyncMuted()) {
+      if (activity is _PiliWheelMotionActivity) {
+        goIdle();
+      }
+      super.pointerScroll(delta);
+      return;
+    }
 
     final current = activity;
     final animating = current is _PiliWheelMotionActivity;
@@ -135,8 +163,8 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
 
     if (animating) {
       // 反向：新事件方向与当前速度相反时丢弃旧方向动量，立即朝新目标。
-      final reverse = current.velocity != 0.0 &&
-          delta.sign != current.velocity.sign;
+      final reverse =
+          current.velocity != 0.0 && delta.sign != current.velocity.sign;
       current.retarget(target, motion, resetVelocity: reverse);
     } else {
       beginActivity(
@@ -160,6 +188,21 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
     if (current is _PiliWheelMotionActivity) current.shift(correction);
   }
 
+  /// 探测 [context.vsync] 当前是否处于 TickerMode 静音状态。
+  ///
+  /// [TickerProviderStateMixin.createTicker] 会按当前 TickerMode 设置新
+  /// Ticker 的 [Ticker.muted]；探测用 Ticker 不启动、立即释放。
+  bool _isVsyncMuted() {
+    final probe = context.vsync.createTicker(_noopTick);
+    try {
+      return probe.muted;
+    } finally {
+      probe.dispose();
+    }
+  }
+
+  static void _noopTick(Duration _) {}
+
   /// 把滚轮 delta 交给最近的外层滚动视图（与 [Scrollable] 一致）。
   void _passToAncestor(double delta) {
     final origin = context.notificationContext;
@@ -170,8 +213,7 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
     for (
       var scrollable = origin.findAncestorStateOfType<ScrollableState>();
       scrollable != null;
-      scrollable =
-          scrollable.context.findAncestorStateOfType<ScrollableState>()
+      scrollable = scrollable.context.findAncestorStateOfType<ScrollableState>()
     ) {
       final position = scrollable.position;
       if (position == this ||
@@ -310,8 +352,18 @@ sealed class _PiliFollower {
     required double v,
     required double target,
   }) => switch (motion) {
-    SpringWheelMotion() => _PiliSpringFollower(motion, x: x, v: v, target: target),
-    CurveWheelMotion() => _PiliCurveFollower(motion, x: x, v: v, target: target),
+    SpringWheelMotion() => _PiliSpringFollower(
+      motion,
+      x: x,
+      v: v,
+      target: target,
+    ),
+    CurveWheelMotion() => _PiliCurveFollower(
+      motion,
+      x: x,
+      v: v,
+      target: target,
+    ),
     LerpWheelMotion() => _PiliLerpFollower(motion, x: x, v: v, target: target),
   };
 

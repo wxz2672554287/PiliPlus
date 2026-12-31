@@ -54,7 +54,10 @@ Future<void> _wheel(
 void main() {
   group('newPiliScrollController', () {
     test('Windows 返回 180ms 无回弹弹簧的平滑控制器', () {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       expect(controller, isA<PiliSmoothScrollController>());
       final motion = (controller as PiliSmoothScrollController).motion;
       expect(motion, isA<SpringWheelMotion>());
@@ -71,11 +74,93 @@ void main() {
       expect(controller.runtimeType, ScrollController);
       controller.dispose();
     });
+
+    test('Windows 默认返回原生 ScrollController（平滑仅 opt-in）', () {
+      // 测试进程未设置 PILIPLUS_SMOOTH_SCROLL，默认必须走原生。
+      final controller = newPiliScrollController(isWindows: true);
+      expect(controller, isNot(isA<PiliSmoothScrollController>()));
+      expect(controller.runtimeType, ScrollController);
+      controller.dispose();
+    });
+
+    test('smoothScroll=false 强制原生', () {
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: false,
+      );
+      expect(controller, isNot(isA<PiliSmoothScrollController>()));
+      controller.dispose();
+    });
+  });
+
+  group('TickerMode 静音回退', () {
+    testWidgets('Windows 默认原生控制器在 TickerMode(enabled:false) 下滚轮 0→100', (
+      tester,
+    ) async {
+      final controller = newPiliScrollController(isWindows: true);
+      expect(controller, isNot(isA<PiliSmoothScrollController>()));
+      await tester.pumpWidget(
+        TickerMode(enabled: false, child: _list(controller)),
+      );
+      await _wheel(tester, 100);
+      expect(controller.offset, 100);
+      await tester.pumpAndSettle();
+      await _wheel(tester, -40);
+      expect(controller.offset, 60);
+    });
+
+    testWidgets('TickerMode(enabled:false) 时平滑控制器滚轮仍原生滚动 0→100', (
+      tester,
+    ) async {
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
+      await tester.pumpWidget(
+        TickerMode(enabled: false, child: _list(controller)),
+      );
+      expect(controller.offset, 0);
+      await _wheel(tester, 100);
+      expect(controller.offset, 100);
+      await tester.pumpAndSettle();
+      await _wheel(tester, -30);
+      expect(controller.offset, 70);
+    });
+
+    testWidgets('动画中途 TickerMode 被静音，下一次滚轮回退原生并继续移动', (
+      tester,
+    ) async {
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
+      await tester.pumpWidget(
+        TickerMode(enabled: true, child: _list(controller)),
+      );
+      // 先启动弹簧动画，只推进一帧，仍在动画中。
+      await _wheel(tester, 400);
+      await tester.pump(const Duration(milliseconds: 16));
+      final mid = controller.offset;
+      expect(mid, greaterThan(0));
+      expect(mid, lessThan(400));
+      // 中途静音：旧 ticker 不再推进；下一次滚轮事件必须回退原生。
+      await tester.pumpWidget(
+        TickerMode(enabled: false, child: _list(controller)),
+      );
+      await _wheel(tester, 50);
+      expect(controller.offset, greaterThan(mid));
+      await tester.pumpAndSettle();
+      // 取消旧 activity 后从当前像素原生跳 50，停在 mid+50（无旧动量残留）。
+      expect(controller.offset, closeTo(mid + 50, 0.01));
+    });
   });
 
   group('SmoothScrollController 行为', () {
     testWidgets('单格滚轮分多帧平滑位移，不是瞬时跳变', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 100);
@@ -93,7 +178,10 @@ void main() {
     });
 
     testWidgets('连续同向滚动累加到目标而不是重置', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       final offsets = <double>[];
@@ -110,7 +198,10 @@ void main() {
     });
 
     testWidgets('反向立即抵消目标并收敛回原位', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 100);
@@ -129,7 +220,10 @@ void main() {
     });
 
     testWidgets('下滚5格立即上滚5格反复20次：无漂移、无越界、最终收敛', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       double maxSeen = 0;
@@ -158,7 +252,10 @@ void main() {
     });
 
     testWidgets('动画中反向再反向不排队旧目标', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 200);
@@ -172,7 +269,10 @@ void main() {
     });
 
     testWidgets('边界处反向立即响应', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller, itemCount: 14));
       final max = controller.position.maxScrollExtent;
       expect(max, 100);
@@ -210,7 +310,10 @@ void main() {
     });
 
     testWidgets('动画中 jumpTo 立即中断旧动画', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 500);
@@ -222,7 +325,10 @@ void main() {
     });
 
     testWidgets('动画中拖拽中断旧动画，不回到旧目标', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 500);
@@ -240,7 +346,10 @@ void main() {
     });
 
     testWidgets('触控板滚动直通瞬跳，不排队动画', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 80, kind: PointerDeviceKind.trackpad);
@@ -257,7 +366,10 @@ void main() {
     });
 
     testWidgets('触摸滚动直通瞬跳', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
 
       await _wheel(tester, 80, kind: PointerDeviceKind.touch);
@@ -272,7 +384,10 @@ void main() {
     });
 
     testWidgets('动画中滚动范围收缩：平滑收敛到新边界且不越界', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller, itemCount: 30));
 
       await _wheel(tester, 600);
@@ -292,7 +407,10 @@ void main() {
     });
 
     testWidgets('PrimaryScrollController 下同样生效', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(
         PrimaryScrollController(
           controller: controller,
@@ -317,7 +435,10 @@ void main() {
     });
 
     testWidgets('dispose 时动画中安全释放', (tester) async {
-      final controller = newPiliScrollController(isWindows: true);
+      final controller = newPiliScrollController(
+        isWindows: true,
+        smoothScroll: true,
+      );
       await tester.pumpWidget(_list(controller));
       await _wheel(tester, 500);
       await tester.pump(const Duration(milliseconds: 16));

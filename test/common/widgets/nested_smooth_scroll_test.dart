@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/smooth_scroll/nested_smooth_scroll.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll/smooth_scroll_controller.dart'
+    show debugPiliSmoothWheelOverride;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -128,6 +130,10 @@ double _combinedStandard(GlobalKey<NestedScrollViewState> key) {
 }
 
 void main() {
+  // 嵌套平滑滚轮为 opt-in：这些用例显式开启以覆盖平滑驱动逻辑。
+  setUp(() => debugPiliSmoothWheelOverride = true);
+  tearDown(() => debugPiliSmoothWheelOverride = null);
+
   group('ExtendedNestedScrollView 嵌套评论区平滑滚轮', () {
     testWidgets('鼠标滚轮分帧驱动组合偏移，不是瞬跳', (tester) async {
       final key = GlobalKey<ExtendedNestedScrollViewState>();
