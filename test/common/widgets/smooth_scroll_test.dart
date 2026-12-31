@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll/smooth_scroll_controller.dart'
+    show debugPiliWheelDisableTicker;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_smooth_wheel_scroll/flutter_smooth_wheel_scroll.dart';
@@ -53,7 +55,7 @@ Future<void> _wheel(
 
 void main() {
   group('newPiliScrollController', () {
-    test('Windows 返回 180ms 无回弹弹簧的平滑控制器', () {
+    test('Windows 返回 140ms 无回弹弹簧的平滑控制器', () {
       final controller = newPiliScrollController(
         isWindows: true,
         smoothScroll: true,
@@ -62,7 +64,7 @@ void main() {
       final motion = (controller as PiliSmoothScrollController).motion;
       expect(motion, isA<SpringWheelMotion>());
       final spring = motion as SpringWheelMotion;
-      expect(spring.duration, const Duration(milliseconds: 180));
+      expect(spring.duration, const Duration(milliseconds: 140));
       expect(spring.bounce, 0.0);
       expect(motion, kPiliWheelMotion);
       controller.dispose();
@@ -75,11 +77,15 @@ void main() {
       controller.dispose();
     });
 
-    test('Windows 默认返回原生 ScrollController（平滑仅 opt-in）', () {
-      // 测试进程未设置 PILIPLUS_SMOOTH_SCROLL，默认必须走原生。
+    test('Windows 默认返回 PiliSmoothScrollController（不设任何环境变量）', () {
+      // 测试进程未设置 PILIPLUS_SMOOTH_SCROLL，默认必须启用平滑。
       final controller = newPiliScrollController(isWindows: true);
-      expect(controller, isNot(isA<PiliSmoothScrollController>()));
-      expect(controller.runtimeType, ScrollController);
+      expect(controller, isA<PiliSmoothScrollController>());
+      final spring =
+          (controller as PiliSmoothScrollController).motion
+              as SpringWheelMotion;
+      expect(spring.duration, const Duration(milliseconds: 140));
+      expect(spring.bounce, 0.0);
       controller.dispose();
     });
 
@@ -93,65 +99,69 @@ void main() {
     });
   });
 
-  group('TickerMode 静音回退', () {
-    testWidgets('Windows 默认原生控制器在 TickerMode(enabled:false) 下滚轮 0→100', (
+  group('TickerMode 静音不再让平滑失效（独立 Ticker）', () {
+    testWidgets('TickerMode(enabled:false) 下平滑控制器仍逐帧插值 0→100，再反向回 70', (
       tester,
     ) async {
       final controller = newPiliScrollController(isWindows: true);
-      expect(controller, isNot(isA<PiliSmoothScrollController>()));
-      await tester.pumpWidget(
-        TickerMode(enabled: false, child: _list(controller)),
-      );
-      await _wheel(tester, 100);
-      expect(controller.offset, 100);
-      await tester.pumpAndSettle();
-      await _wheel(tester, -40);
-      expect(controller.offset, 60);
-    });
-
-    testWidgets('TickerMode(enabled:false) 时平滑控制器滚轮仍原生滚动 0→100', (
-      tester,
-    ) async {
-      final controller = newPiliScrollController(
-        isWindows: true,
-        smoothScroll: true,
-      );
+      expect(controller, isA<PiliSmoothScrollController>());
       await tester.pumpWidget(
         TickerMode(enabled: false, child: _list(controller)),
       );
       expect(controller.offset, 0);
       await _wheel(tester, 100);
-      expect(controller.offset, 100);
+      expect(controller.offset, 0, reason: '事件当帧不瞬跳');
+      await tester.pump(const Duration(milliseconds: 16));
+      final mid = controller.offset;
+      expect(mid, greaterThan(0), reason: '独立 Ticker 不被 TickerMode 静音');
+      expect(mid, lessThan(100));
       await tester.pumpAndSettle();
+      expect(controller.offset, 100);
       await _wheel(tester, -30);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.offset, lessThan(100));
+      expect(controller.offset, greaterThan(70));
+      await tester.pumpAndSettle();
       expect(controller.offset, 70);
     });
 
-    testWidgets('动画中途 TickerMode 被静音，下一次滚轮回退原生并继续移动', (
+    testWidgets('动画中途 TickerMode 被静音，独立 Ticker 继续收敛并可续滚', (
       tester,
     ) async {
-      final controller = newPiliScrollController(
-        isWindows: true,
-        smoothScroll: true,
-      );
+      final controller = newPiliScrollController(isWindows: true);
       await tester.pumpWidget(
         TickerMode(enabled: true, child: _list(controller)),
       );
-      // 先启动弹簧动画，只推进一帧，仍在动画中。
       await _wheel(tester, 400);
       await tester.pump(const Duration(milliseconds: 16));
       final mid = controller.offset;
       expect(mid, greaterThan(0));
       expect(mid, lessThan(400));
-      // 中途静音：旧 ticker 不再推进；下一次滚轮事件必须回退原生。
       await tester.pumpWidget(
         TickerMode(enabled: false, child: _list(controller)),
       );
+      // 旧 activity 的独立 Ticker 不受静音影响，继续推进；再追加 50。
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.offset, greaterThan(mid));
       await _wheel(tester, 50);
+      await tester.pump(const Duration(milliseconds: 16));
       expect(controller.offset, greaterThan(mid));
       await tester.pumpAndSettle();
-      // 取消旧 activity 后从当前像素原生跳 50，停在 mid+50（无旧动量残留）。
-      expect(controller.offset, closeTo(mid + 50, 0.01));
+      expect(controller.offset, closeTo(450, 0.01));
+    });
+
+    testWidgets('64ms 无 tick 时回退原生完成滚轮 0→100', (tester) async {
+      debugPiliWheelDisableTicker = true;
+      addTearDown(() => debugPiliWheelDisableTicker = false);
+      final controller = newPiliScrollController(isWindows: true);
+      expect(controller, isA<PiliSmoothScrollController>());
+      await tester.pumpWidget(_list(controller));
+      await _wheel(tester, 100);
+      expect(controller.offset, 0, reason: '尚未到回退时刻');
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(controller.offset, 100, reason: '无 tick 回退原生 pointerScroll');
+      await tester.pumpAndSettle();
+      expect(controller.offset, 100);
     });
   });
 

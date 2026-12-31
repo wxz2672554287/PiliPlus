@@ -89,6 +89,7 @@ class _SearchTrendingPageState extends State<SearchTrendingPage> {
       body: refreshIndicator(
         onRefresh: _controller.onRefresh,
         child: CustomScrollView(
+          controller: _controller.scrollController,
           slivers: [
             CenteredSliverConstrainedCrossAxis(
               callback: _callback,

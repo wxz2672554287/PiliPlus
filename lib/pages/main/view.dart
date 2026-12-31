@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
+import 'package:PiliPlus/common/widgets/ticker_mode_tab.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -321,11 +322,9 @@ class _MainAppState extends PopScopeState<MainApp>
         .toList(growable: false);
     // 仅当前选中的页签保持 Ticker 活跃；保活页在后台不再空转动画，
     // 同时保留其状态、滚动位置与数据。
-    Widget pageAt(int index) => Obx(
-      () => TickerMode(
-        enabled: _mainController.selectedIndex.value == index,
-        child: pages[index],
-      ),
+    Widget pageAt(int index) => ObxTickerMode(
+      enabled: () => _mainController.selectedIndex.value == index,
+      child: pages[index],
     );
     Widget child;
     if (_mainController.mainTabBarView) {

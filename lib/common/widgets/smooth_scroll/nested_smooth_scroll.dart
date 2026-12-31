@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/smooth_scroll/smooth_scroll_controller.dart'
@@ -43,17 +44,19 @@ class NestedScrollHandle {
 /// - 只处理鼠标（[PointerDeviceKind.mouse]）的竖直 PointerScrollEvent；
 ///   触控板 / 触摸直通原生嵌套逻辑。
 class NestedSmoothWheelDriver {
-  NestedSmoothWheelDriver({
-    required TickerProvider vsync,
-    required this.resolve,
-  }) {
-    _ticker = vsync.createTicker(_tick);
+  NestedSmoothWheelDriver({required this.resolve}) {
+    // 与 PiliSmoothScrollController 一样使用独立 Ticker：不继承祖先
+    // TickerMode，避免视频/动态详情被路由叠层或保活页静音后嵌套滚轮被
+    // 消费却不动。动画生命周期由本 driver 的 _finish/dispose 管理。
+    _ticker = Ticker(_tick, debugLabel: 'PiliNestedSmoothWheel');
   }
 
   /// 每次滚轮事件 / tick 时解析当前嵌套控制器；页面销毁或未挂载时返回 null。
   final NestedScrollHandle? Function() resolve;
 
   late final Ticker _ticker;
+  Timer? _watchdog;
+  int _tickCount = 0;
 
   static final SpringDescription _spring =
       SpringDescription.withDurationAndBounce(
@@ -87,6 +90,8 @@ class NestedSmoothWheelDriver {
   void handlePointerSignal(PointerScrollEvent event) {
     if (event.kind != PointerDeviceKind.mouse) return;
     if (event.scrollDelta.dy == 0.0) return;
+    // 应用后台等调度器不产帧时不注册 resolver，让事件走原生嵌套路径。
+    if (!SchedulerBinding.instance.framesEnabled) return;
     final handle = resolve();
     if (handle == null) return;
     if (handle.outer.positions.isEmpty ||
@@ -156,15 +161,36 @@ class NestedSmoothWheelDriver {
       _active = true;
       _lastApplied = actual;
       _lastTickElapsed = Duration.zero;
+      _tickCount = 0;
       _ticker.start();
+      // 64ms 内无 tick 时把当前目标直接落到嵌套位置，保证滚轮不失效。
+      _watchdog?.cancel();
+      _watchdog = Timer(const Duration(milliseconds: 64), _checkStalled);
     }
     scroll.respond(allowPlatformDefault: false);
+  }
+
+  void _checkStalled() {
+    if (!_active || _tickCount > 0) return;
+    final handle = resolve();
+    final metrics = handle == null ? null : _readMetrics(handle);
+    if (handle != null && metrics != null) {
+      final next = _target.clamp(0.0, metrics.total);
+      _apply(handle, metrics.outer, metrics.outerMax, next);
+      _lastApplied = next;
+    }
+    _finish();
   }
 
   void _tick(Duration elapsed) {
     if (!_active) {
       _ticker.stop();
       return;
+    }
+    _tickCount++;
+    if (_tickCount == 1) {
+      _watchdog?.cancel();
+      _watchdog = null;
     }
     final dt =
         (elapsed - _lastTickElapsed).inMicroseconds /
@@ -249,6 +275,8 @@ class NestedSmoothWheelDriver {
     _v = 0.0;
     _simulation = null;
     _lastApplied = null;
+    _watchdog?.cancel();
+    _watchdog = null;
     if (_ticker.isActive) _ticker.stop();
     _endUserScroll();
   }
@@ -412,18 +440,14 @@ class SmoothNestedScrollScope extends StatefulWidget {
       _SmoothNestedScrollScopeState();
 }
 
-class _SmoothNestedScrollScopeState extends State<SmoothNestedScrollScope>
-    with TickerProviderStateMixin {
+class _SmoothNestedScrollScopeState extends State<SmoothNestedScrollScope> {
   NestedScrollViewState? _standardState;
   late final NestedSmoothWheelDriver _driver;
 
   @override
   void initState() {
     super.initState();
-    _driver = NestedSmoothWheelDriver(
-      vsync: this,
-      resolve: _resolve,
-    );
+    _driver = NestedSmoothWheelDriver(resolve: _resolve);
   }
 
   @override
@@ -493,8 +517,8 @@ class SliverWheelSignalInterceptor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 与 PiliSmoothScrollController 一致：平滑滚轮默认关闭；未显式 opt-in 时
-    // 不注册指针信号拦截器，全部交还 Flutter 原生 Scrollable/NestedScrollView。
+    // 与 PiliSmoothScrollController 一致：Windows 默认启用；只有显式
+    // PILIPLUS_SMOOTH_SCROLL=0/false/off/no 时才不注册拦截器，交还原生。
     if (!piliSmoothWheelEnabled()) return child;
     final driver = SmoothNestedScrollScope.maybeOf(context);
     if (driver == null) return child;
