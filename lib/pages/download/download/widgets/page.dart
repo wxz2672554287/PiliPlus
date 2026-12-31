@@ -7,13 +7,17 @@ import 'package:PiliPlus/common/widgets/select_mask.dart';
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/detail/view.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_badge.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
+import 'package:get/get.dart' show Obx;
 import 'package:material_ui/material_ui.dart';
 
 class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
@@ -47,6 +51,7 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
+    final muxService = LocalMuxService.maybe;
 
     void onLongPress() => enableMultiSelect
         ? null
@@ -56,6 +61,11 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
               clipBehavior: Clip.hardEdge,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               children: [
+                ...buildMuxDialogOptions(
+                  context,
+                  pageInfo.entries,
+                  service: muxService,
+                ),
                 DialogOption(
                   onPressed: () {
                     Get.back();
@@ -154,6 +164,13 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
                     isBold: false,
                     type: .gray,
                   ),
+                  if (muxService != null)
+                    Obx(() {
+                      muxService.revision.value;
+                      return MuxEntryBadge(
+                        job: representativeMuxJob(pageInfo.entries, muxService),
+                      );
+                    }),
                   if (pageInfo.seasonType case final pgcType?)
                     PBadge(
                       text: BiliUtils.pgcType2Label(pgcType),

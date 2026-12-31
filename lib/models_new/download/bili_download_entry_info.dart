@@ -10,6 +10,8 @@ import 'package:PiliPlus/models_new/video/video_play_info/view_point.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart'
     show MultiSelectData;
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_preflight_dialog.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -154,6 +156,28 @@ class BiliDownloadEntryInfo with MultiSelectData {
         size: 18,
       ),
       itemBuilder: (_) => [
+        () {
+          final muxInfo = muxMenuInfoForEntry(this);
+          return PopupMenuItem(
+            height: 38,
+            enabled: muxInfo.enabled,
+            onTap: muxInfo.enabled
+                ? () {
+                    final ctx = Get.context;
+                    if (ctx != null) {
+                      openMuxPreflight(ctx, [this]);
+                    }
+                  }
+                : null,
+            child: Text(
+              muxInfo.label,
+              style: TextStyle(
+                fontSize: 13,
+                color: muxInfo.enabled ? null : Colors.grey,
+              ),
+            ),
+          );
+        }(),
         PopupMenuItem(
           height: 38,
           onTap: toAudioPage,

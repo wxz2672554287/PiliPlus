@@ -1246,6 +1246,29 @@ class LocalMuxService extends GetxService {
     }
   }
 
+  /// 需要权限/授权失效的任务：重新选择保存位置后重试（选择器取消不算失败，任务保留）。
+  Future<MuxPickResult> changeJobLocationAndRetry(String jobId) async {
+    await start();
+    final job = jobById(jobId);
+    if (job == null) return const MuxPickResult.cancel();
+    MuxSaveLocation? old;
+    if (job.locationJson != null) {
+      old = MuxSaveLocation.fromJson(job.locationJson!);
+    }
+    final picked = await pickLocation(initialDirectory: old?.path);
+    if (picked.canceled || picked.location == null) return picked;
+    job
+      ..locationJson = picked.location!.toJson()
+      ..targetDescription = picked.location!.description
+      ..errorCode = null
+      ..errorMessage = null
+      ..updatedAt = _now();
+    _notify();
+    await _persist();
+    await retryJob(jobId);
+    return picked;
+  }
+
   // ---------------------------------------------------------------------------
   // 暂存清理（只删自有 staging 与 .part）
   // ---------------------------------------------------------------------------
