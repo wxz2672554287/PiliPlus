@@ -14,7 +14,7 @@ class NetworkImgLayer extends StatelessWidget {
     required double this.width,
     required double this.height,
     this.type = .def,
-    this.fadeInDuration = const Duration(milliseconds: 120),
+    this.fadeInDuration = const Duration(milliseconds: 60),
     this.quality = 10,
     this.borderRadius = Style.mdRadius,
     this.placeHolder,
@@ -27,7 +27,7 @@ class NetworkImgLayer extends StatelessWidget {
     super.key,
     required this.src,
     this.type = .def,
-    this.fadeInDuration = const Duration(milliseconds: 120),
+    this.fadeInDuration = const Duration(milliseconds: 60),
     this.quality = 10,
     this.borderRadius = Style.mdRadius,
     this.placeHolder,
@@ -51,6 +51,10 @@ class NetworkImgLayer extends StatelessWidget {
 
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
+
+  /// 头像保留较柔和的 120ms 淡入；网格封面/评论配图默认 60ms，
+  /// 缩短淡入窗口以减少快速滚动时同时进行的不透明度动画。
+  static const Duration avatarFadeInDuration = Duration(milliseconds: 120);
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +88,7 @@ class NetworkImgLayer extends StatelessWidget {
       height: height,
       fit: fit,
       alignment: alignment,
-      fadeInDuration: fadeInDuration,
+      fadeInDuration: isAvatar ? avatarFadeInDuration : fadeInDuration,
       filterQuality: .low,
       placeholder: (_, _) => placeHolder != null
           ? placeHolder!()
