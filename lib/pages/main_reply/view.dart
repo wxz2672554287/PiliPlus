@@ -72,6 +72,7 @@ class _MainReplyPageState extends State<MainReplyPage>
           onRefresh: controller.onRefresh,
           child: ViewSafeArea.horizontal(
             child: CustomScrollView(
+              controller: controller.scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 buildReplyHeader(),

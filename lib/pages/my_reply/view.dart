@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
@@ -39,11 +40,18 @@ class MyReply extends StatefulWidget {
 
 class _MyReplyState extends State<MyReply> with DynMixin {
   final List<ReplyInfo> _replies = <ReplyInfo>[];
+  final ScrollController _scrollController = newPiliScrollController();
 
   @override
   void initState() {
     super.initState();
     _initReply();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _initReply() {
@@ -92,6 +100,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
         ],
       ),
       body: CustomScrollView(
+        controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           _replies.isNotEmpty

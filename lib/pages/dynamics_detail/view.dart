@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll/nested_smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics, platformAlwaysClampingPhysics;
@@ -349,16 +350,17 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
 
   Widget _buildTabBody([bool isPortrait = true]) {
     Widget reply = CustomScrollView(
-      primary: true,
+      controller: isPortrait ? null : controller.scrollController,
+      primary: isPortrait ? true : false,
       key: const PageStorageKey(DynType.reply),
       physics: ReloadScrollPhysics(
         controller: controller,
         parent: isPortrait ? platformAlwaysClampingPhysics : null,
       ),
-      slivers: [
+      slivers: withNestedWheelSmoothing([
         buildReplyHeader(isPortrait),
         Obx(() => replyList(controller.loadingState.value)),
-      ],
+      ]),
     );
     if (!isPortrait) {
       reply = refreshIndicator(onRefresh: controller.onRefresh, child: reply);
@@ -437,9 +439,11 @@ class _DynamicDetailPageState extends CommonDynPageMultiState<DynamicDetailPage>
       left: NestedScrollView(
         scrollBehavior: const NoOverscrollIndicator(),
         headerSliverBuilder: _headerSliverBuilder,
-        body: ScaffoldLayout(
-          appBar: _buildTabBar(),
-          body: _buildTabBody(),
+        body: SmoothNestedScrollScope(
+          child: ScaffoldLayout(
+            appBar: _buildTabBar(),
+            body: _buildTabBody(),
+          ),
         ),
       ),
     );

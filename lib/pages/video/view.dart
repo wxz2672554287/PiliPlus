@@ -10,6 +10,7 @@ import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll/nested_smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart'
     show NoOverscrollIndicator;
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -513,16 +514,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   List<Widget> _headerSliverBuilder(bool isPipMode, bool isFullScreen) {
     return [
-      VideoHeader(
-        padding: padding,
-        ratio: videoDetailController.ratio,
-        isVertical:
-            videoDetailController.isVertical.value ||
-            videoDetailController.verticalLayout,
-        isFullScreen: isFullScreen || !isPortrait || isPipMode,
-        callback: videoDetailController.onSetVideoConstraints,
-        controller: videoDetailController.nestedScrollController,
-        child: videoPlayer(),
+      SliverWheelSignalInterceptor(
+        child: VideoHeader(
+          padding: padding,
+          ratio: videoDetailController.ratio,
+          isVertical:
+              videoDetailController.isVertical.value ||
+              videoDetailController.verticalLayout,
+          isFullScreen: isFullScreen || !isPortrait || isPipMode,
+          callback: videoDetailController.onSetVideoConstraints,
+          controller: videoDetailController.nestedScrollController,
+          child: videoPlayer(),
+        ),
       ),
     ];
   }
@@ -533,33 +536,44 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       padding: padding,
       isFullScreen: isFullScreen,
       appBar: PlatformUtils.isDesktop ? null : Obx(_buildAppBar),
-      body: ExtendedNestedScrollView(
-        onlyOneScrollInBody: true,
-        physics: platformClampingPhysics,
-        key: videoDetailController.nestedKey,
-        controller: videoDetailController.nestedScrollController,
-        scrollBehavior: const NoOverscrollIndicator(),
-        pinnedHeaderSliverHeightBuilder: _pinnedHeaderSliverHeightBuilder,
-        headerSliverBuilder: (_, _) =>
-            _headerSliverBuilder(isPipMode, isFullScreen),
-        body: MiniScaffold(
-          key: videoDetailController.childKey,
-          body: Column(
-            children: [
-              buildTabBar(onTap: videoDetailController.animToTop),
-              Expanded(
-                child: tabBarView(
-                  hitTestBehavior: .translucent,
-                  controller: videoDetailController.tabCtr,
-                  children: [
-                    videoIntro(needCtr: false),
-                    if (videoDetailController.showReply)
-                      videoReplyPanel(isNested: true),
-                    if (_shouldShowSeasonPanel) seasonPanel,
-                  ],
+      body: SmoothNestedScrollScope(
+        controllers: () {
+          final state = videoDetailController.nestedKey.currentState;
+          if (state == null) return null;
+          return NestedScrollHandle(
+            outer: state.outerController,
+            inner: state.innerController,
+            innerPositions: () => state.innerPositions,
+          );
+        },
+        child: ExtendedNestedScrollView(
+          onlyOneScrollInBody: true,
+          physics: platformClampingPhysics,
+          key: videoDetailController.nestedKey,
+          controller: videoDetailController.nestedScrollController,
+          scrollBehavior: const NoOverscrollIndicator(),
+          pinnedHeaderSliverHeightBuilder: _pinnedHeaderSliverHeightBuilder,
+          headerSliverBuilder: (_, _) =>
+              _headerSliverBuilder(isPipMode, isFullScreen),
+          body: MiniScaffold(
+            key: videoDetailController.childKey,
+            body: Column(
+              children: [
+                buildTabBar(onTap: videoDetailController.animToTop),
+                Expanded(
+                  child: tabBarView(
+                    hitTestBehavior: .translucent,
+                    controller: videoDetailController.tabCtr,
+                    children: [
+                      videoIntro(needCtr: false),
+                      if (videoDetailController.showReply)
+                        videoReplyPanel(isNested: true),
+                      if (_shouldShowSeasonPanel) seasonPanel,
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1678,7 +1692,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           ? videoDetailController.effectiveIntroScrollCtr
           : null,
       physics: !needCtr ? platformAlwaysClampingPhysics : null,
-      slivers: [
+      slivers: _wrapNestedWheel([
         if (videoDetailController.isUgc) ...[
           UgcIntroPanel(
             key: videoIntroKey,
@@ -1719,7 +1733,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 padding.bottom,
           ),
         ),
-      ],
+      ], nested: !needCtr),
     );
 
     if (videoDetailController.isPlayAll) {
@@ -1763,6 +1777,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
     return KeepAliveWrapper(child: child);
+  }
+
+  /// 嵌套布局下视频简介/相关视频同样由 NestedScrollView 驱动，包一层鼠标滚轮
+  /// 平滑拦截；非嵌套（桌面横向，needCtr=true）保持原有程序化滚动路径不变。
+  static List<Widget> _wrapNestedWheel(
+    List<Widget> slivers, {
+    required bool nested,
+  }) {
+    if (!nested) return slivers;
+    return [
+      for (final sliver in slivers)
+        SliverWheelSignalInterceptor(child: sliver),
+    ];
   }
 
   Widget get seasonPanel {

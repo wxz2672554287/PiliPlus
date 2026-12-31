@@ -24,10 +24,14 @@ import 'package:flutter_smooth_wheel_scroll/flutter_smooth_wheel_scroll.dart'
         SpringWheelMotion,
         WheelMotion;
 
+/// 应用统一的鼠标滚轮弹簧参数：180ms、临界阻尼（bounce=0）。
+const Duration kPiliWheelDuration = Duration(milliseconds: 180);
+const double kPiliWheelBounce = 0.0;
+
 /// 应用统一的鼠标滚轮弹簧：180ms、临界阻尼（bounce=0）。
 const WheelMotion kPiliWheelMotion = WheelMotion.spring(
-  duration: Duration(milliseconds: 180),
-  bounce: 0.0,
+  duration: kPiliWheelDuration,
+  bounce: kPiliWheelBounce,
 );
 
 /// 记录最近一次经由 [GestureBinding] 路由的 PointerScrollEvent，

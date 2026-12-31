@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
 import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pbenum.dart'
     show PlaylistSource;
 import 'package:PiliPlus/grpc/dm.dart';
@@ -206,7 +207,7 @@ class VideoDetailController extends GetxController
   late final nestedKey = GlobalKey<ExtendedNestedScrollViewState>();
   ScrollController? _nestedScrollController;
   ScrollController get nestedScrollController =>
-      _nestedScrollController ??= ScrollController();
+      _nestedScrollController ??= newPiliScrollController();
 
   late double ratio;
   late bool verticalLayout;
