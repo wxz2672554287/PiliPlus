@@ -10,6 +10,8 @@ import 'package:PiliPlus/models_new/video/video_play_info/view_point.dart';
 import 'package:PiliPlus/pages/audio/view.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart'
     show MultiSelectData;
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_preflight_dialog.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -58,6 +60,10 @@ class BiliDownloadEntryInfo with MultiSelectData {
   List<Subtitle>? subtitles;
   List<ViewPoint>? viewPoints;
   Volume? volume;
+
+  /// 本地音画合并保存请求标记：缓存完成自动入队时置 true，任务终态清回 false。
+  /// 旧记录缺少该字段时按 false（未请求）处理。
+  bool muxPending;
 
   late String pageDirPath;
   late String entryDirPath;
@@ -150,6 +156,28 @@ class BiliDownloadEntryInfo with MultiSelectData {
         size: 18,
       ),
       itemBuilder: (_) => [
+        () {
+          final muxInfo = muxMenuInfoForEntry(this);
+          return PopupMenuItem(
+            height: 38,
+            enabled: muxInfo.enabled,
+            onTap: muxInfo.enabled
+                ? () {
+                    final ctx = Get.context;
+                    if (ctx != null) {
+                      openMuxPreflight(ctx, [this]);
+                    }
+                  }
+                : null,
+            child: Text(
+              muxInfo.label,
+              style: TextStyle(
+                fontSize: 13,
+                color: muxInfo.enabled ? null : Colors.grey,
+              ),
+            ),
+          );
+        }(),
         PopupMenuItem(
           height: 38,
           onTap: toAudioPage,
@@ -222,6 +250,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     this.subtitles,
     this.viewPoints,
     this.volume,
+    this.muxPending = false,
   });
 
   factory BiliDownloadEntryInfo.fromJson(
@@ -275,6 +304,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     subtitles: LocalSubtitle.fromCache(json['subtitles'], entryDirPath),
     viewPoints: ViewPoint.fromCache(json['view_points']),
     volume: .fromCache(json['volume']),
+    muxPending: json['mux_pending'] == true,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -314,6 +344,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     'subtitles': ?subtitles?.map((e) => e.toJson()).toList(),
     'view_points': ?viewPoints?.map((e) => e.toJson()).toList(),
     'volume': ?volume?.toJson(),
+    'mux_pending': ?(muxPending ? true : null),
   };
 
   @override

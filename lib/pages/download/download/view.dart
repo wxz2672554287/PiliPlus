@@ -14,8 +14,11 @@ import 'package:PiliPlus/pages/download/download/controller.dart';
 import 'package:PiliPlus/pages/download/download/widgets/page.dart';
 import 'package:PiliPlus/pages/download/download/widgets/season.dart';
 import 'package:PiliPlus/pages/download/download_action_mixin.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_task_bar.dart';
 import 'package:PiliPlus/pages/download/search/view.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -174,7 +177,18 @@ class _DownloadPageState extends State<DownloadPage>
         child: SimpleScaffold(
           appBar: MultiSelectAppBarWidget(
             ctr: _controller,
-            actions: [updateBtn()],
+            actions: [
+              updateBtn(),
+              MuxSaveLocalButton(
+                ctr: _controller,
+                entriesBuilder: () => [
+                  for (final season in _controller.allChecked)
+                    for (final page in season.pages) ...page.entries,
+                ],
+                onCompleted: _controller.handleSelect,
+                service: LocalMuxService.maybe,
+              ),
+            ],
             child: AppBar(
               title: const Text('离线缓存'),
               actions: [
@@ -326,6 +340,10 @@ class _DownloadPageState extends State<DownloadPage>
                   }
                   return const HttpError();
                 }),
+                if (LocalMuxService.maybe != null)
+                  SliverToBoxAdapter(
+                    child: MuxTaskBar(service: LocalMuxService.maybe!),
+                  ),
                 const ViewSliverSafeArea.bottom(),
               ],
             ),

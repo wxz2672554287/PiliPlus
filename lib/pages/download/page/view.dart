@@ -13,7 +13,10 @@ import 'package:PiliPlus/pages/download/detail/widgets/item.dart';
 import 'package:PiliPlus/pages/download/download/controller.dart';
 import 'package:PiliPlus/pages/download/download/widgets/page.dart';
 import 'package:PiliPlus/pages/download/download_action_mixin.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_task_bar.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -153,7 +156,17 @@ class _DownloadPagePageState extends State<DownloadPagePage>
         child: SimpleScaffold(
           appBar: MultiSelectAppBarWidget(
             ctr: this,
-            actions: [updateBtn()],
+            actions: [
+              updateBtn(),
+              MuxSaveLocalButton(
+                ctr: this,
+                entriesBuilder: () => [
+                  for (final page in allChecked) ...page.entries,
+                ],
+                onCompleted: handleSelect,
+                service: LocalMuxService.maybe,
+              ),
+            ],
             child: AppBar(
               title: Text(widget.seasonInfo.title),
               actions: [
@@ -222,6 +235,10 @@ class _DownloadPagePageState extends State<DownloadPagePage>
                   return const HttpError();
                 }),
               ),
+              if (LocalMuxService.maybe != null)
+                SliverToBoxAdapter(
+                  child: MuxTaskBar(service: LocalMuxService.maybe!),
+                ),
             ],
           ),
         ),

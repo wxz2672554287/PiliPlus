@@ -13,7 +13,10 @@ import 'package:PiliPlus/models/common/video/source_type.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/downloading/view.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_badge.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -89,6 +92,8 @@ class DetailItem extends StatelessWidget {
     final cid = entry.source?.cid ?? entry.pageData?.cid;
     final canDel = onDelete != null;
     final enableMultiSelect = controller.enableMultiSelect.value;
+    final muxService = LocalMuxService.maybe;
+    final muxEntries = [entry];
     void onLongPress() => canDel && !enableMultiSelect
         ? showDialog(
             context: context,
@@ -96,6 +101,7 @@ class DetailItem extends StatelessWidget {
               clipBehavior: .hardEdge,
               contentPadding: const .symmetric(vertical: 12),
               children: [
+                ...buildMuxDialogOptions(context, muxEntries, service: muxService),
                 DialogOption(
                   onPressed: () {
                     Get.back();
@@ -259,9 +265,16 @@ class DetailItem extends StatelessWidget {
               Stack(
                 clipBehavior: .none,
                 children: [
-                  cover,
-                  entry.qaBadge,
-                  if (progress != null)
+                      cover,
+                      entry.qaBadge,
+                      if (muxService != null)
+                        Obx(() {
+                          muxService.revision.value;
+                          return MuxEntryBadge(
+                            job: muxService.latestJobForEntry(entry),
+                          );
+                        }),
+                      if (progress != null)
                     ListenableBuilder(
                       listenable: progress!,
                       builder: (_, _) {

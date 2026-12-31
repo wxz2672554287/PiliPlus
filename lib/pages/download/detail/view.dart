@@ -12,7 +12,10 @@ import 'package:PiliPlus/pages/common/multi_select/base.dart'
 import 'package:PiliPlus/pages/download/detail/widgets/item.dart';
 import 'package:PiliPlus/pages/download/download/controller.dart';
 import 'package:PiliPlus/pages/download/download_action_mixin.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_task_bar.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -109,7 +112,15 @@ class _DownloadDetailPageState extends State<DownloadDetailPage>
         child: SimpleScaffold(
           appBar: MultiSelectAppBarWidget(
             ctr: this,
-            actions: [updateBtn()],
+            actions: [
+              updateBtn(),
+              MuxSaveLocalButton(
+                ctr: this,
+                entriesBuilder: () => allChecked.toList(),
+                onCompleted: handleSelect,
+                service: LocalMuxService.maybe,
+              ),
+            ],
             child: AppBar(
               title: Text(widget.title),
               actions: [
@@ -168,6 +179,10 @@ class _DownloadDetailPageState extends State<DownloadDetailPage>
                   return const HttpError();
                 }),
               ),
+              if (LocalMuxService.maybe != null)
+                SliverToBoxAdapter(
+                  child: MuxTaskBar(service: LocalMuxService.maybe!),
+                ),
             ],
           ),
         ),

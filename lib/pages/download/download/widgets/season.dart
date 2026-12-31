@@ -8,11 +8,15 @@ import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/pages/download/page/view.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_actions.dart';
+import 'package:PiliPlus/pages/download/mux/mux_entry_badge.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
+import 'package:get/get.dart' show Obx;
 import 'package:material_ui/material_ui.dart';
 
 class SeasonInfoItem extends StatelessWidget {
@@ -46,6 +50,10 @@ class SeasonInfoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
+    final muxService = LocalMuxService.maybe;
+    final seasonEntries = [
+      for (final pageInfo in season.pages) ...pageInfo.entries,
+    ];
 
     void onLongPress() => enableMultiSelect
         ? null
@@ -55,6 +63,11 @@ class SeasonInfoItem extends StatelessWidget {
               clipBehavior: Clip.hardEdge,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               children: [
+                ...buildMuxDialogOptions(
+                  context,
+                  seasonEntries,
+                  service: muxService,
+                ),
                 DialogOption(
                   onPressed: () {
                     Get.back();
@@ -148,6 +161,13 @@ class SeasonInfoItem extends StatelessWidget {
                     src: seasonInfo.cover,
                   ),
                   const PBadge(text: '合集', top: 6.0, right: 6.0),
+                  if (muxService != null)
+                    Obx(() {
+                      muxService.revision.value;
+                      return MuxEntryBadge(
+                        job: representativeMuxJob(seasonEntries, muxService),
+                      );
+                    }),
                   PBadge(
                     text:
                         '${season.pages.fold(0, (a, b) => a + b.entries.length)}个视频',
