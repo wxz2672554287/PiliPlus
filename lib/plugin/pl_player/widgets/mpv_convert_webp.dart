@@ -5,6 +5,7 @@ import 'dart:ffi';
 
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/plugin/pl_player/models/hwdec_config.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get_rx/get_rx.dart';
@@ -40,6 +41,13 @@ class MpvConvertWebp {
 
   Future<void> _init() async {
     final enableHA = Pref.enableHA;
+    final hwdecConfig = HwDecConfig.resolve(
+      enableHA: enableHA,
+      mode: Pref.hardwareDecoding,
+    );
+    final copyBackHwdec = enableHA
+        ? HwDecConfig.copyBackMode(hwdecConfig.hwdec)
+        : null;
     _ctx = await Initializer.create(
       _mpv,
       _onEvent,
@@ -53,7 +61,8 @@ class MpvConvertWebp {
         'ofopts': 'loop=0',
         'ovcopts': 'preset=${preset.flag}',
         if (enableHA) 'vo': 'gpu',
-        if (enableHA) 'hwdec': '${Pref.hardwareDecoding},auto-copy', // transcode only support copy
+        // transcode only support copy
+        'hwdec': ?copyBackHwdec,
       },
     );
     _mpv.mpv_request_event(
