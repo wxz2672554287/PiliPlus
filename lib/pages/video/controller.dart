@@ -761,6 +761,8 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _handleStreamExhausted(Duration position, String error) async {
+    final owner = PlPlayerController.playOwner?.tag;
+    if (owner != null && owner != heroTag) return;
     if (isClosed || isFileSource || _repairing) return;
     _cancelRepairTimer();
     _repairFailedQns.add(currentVideoQa.value?.code ?? -1);
@@ -895,6 +897,8 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _reopenWithVideo(VideoItem video, Duration position) async {
+    final owner = PlPlayerController.playOwner?.tag;
+    if (owner != null && owner != heroTag) return;
     firstVideo = video;
     currentVideoQa.value = video.quality;
     currentDecodeFormats =
@@ -927,6 +931,8 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _tryL3Fallback(Duration position) async {
+    final owner = PlPlayerController.playOwner?.tag;
+    if (owner != null && owner != heroTag) return;
     if (isClosed || isFileSource) return;
     final qn = desiredQn ?? currentVideoQa.value?.code ?? 0;
     final videos = data.dash?.video ?? const <VideoItem>[];
