@@ -61,16 +61,19 @@ class NetworkImgLayer extends StatelessWidget {
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
 
-  /// 非头像（网格封面/评论配图等）默认淡入时长：60ms，
-  /// 缩短淡入窗口以减少快速滚动时同时进行的不透明度动画。
-  static const Duration defaultFadeInDuration = Duration(milliseconds: 60);
+  /// 非头像（网格封面/评论配图等）默认淡入时长：0（不淡入）。
+  ///
+  /// 淡入期间每张新图都会创建 opacity 合成层并驱动一帧动画；长按拖动/快速
+  /// 滚动时大量新图进入视口会叠加 saveLayer 与合成开销。默认直接显示图片，
+  /// 需要淡入的页面请显式传入 [fadeInDuration]。
+  static const Duration defaultFadeInDuration = Duration.zero;
 
-  /// 头像默认淡入时长：保留较柔和的 120ms 淡入。
-  static const Duration avatarFadeInDuration = Duration(milliseconds: 120);
+  /// 头像默认淡入时长：0（不淡入，理由同上）。
+  static const Duration avatarFadeInDuration = Duration.zero;
 
   /// 实际生效的淡入时长：显式传入（含 [Duration.zero]）优先；
-  /// 未显式传入时头像默认 120ms，其它类型默认 60ms；
-  /// [UiGpuFlags.zeroImageFade] 开启时统一为 [Duration.zero]。
+  /// 未显式传入时使用各类型默认值（当前为 [Duration.zero]）；
+  /// [UiGpuFlags.zeroImageFade] 开启时统一为 [Duration.zero]（含显式非零值）。
   Duration get effectiveFadeInDuration => resolveFadeInDuration(
     type: type,
     configured: fadeInDuration,
