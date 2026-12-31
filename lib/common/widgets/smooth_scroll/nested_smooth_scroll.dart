@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/smooth_scroll/smooth_scroll_controller.dart'
-    show kPiliWheelBounce, kPiliWheelDuration;
+    show kPiliWheelBounce, kPiliWheelDuration, piliSmoothWheelEnabled;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
@@ -493,6 +493,9 @@ class SliverWheelSignalInterceptor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 与 PiliSmoothScrollController 一致：平滑滚轮默认关闭；未显式 opt-in 时
+    // 不注册指针信号拦截器，全部交还 Flutter 原生 Scrollable/NestedScrollView。
+    if (!piliSmoothWheelEnabled()) return child;
     final driver = SmoothNestedScrollScope.maybeOf(context);
     if (driver == null) return child;
     return _SliverWheelSignalRenderWidget(

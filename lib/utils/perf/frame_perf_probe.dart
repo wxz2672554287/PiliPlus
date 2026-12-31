@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show FramePhase, FrameTiming;
 
+import 'package:PiliPlus/utils/perf/runtime_env.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -230,16 +231,45 @@ class _DistStats {
   final double p99;
 }
 
-/// 滚动/帧率探针：仅在 --dart-define=PERF_PROBE=true 时启用。
+/// 滚动/帧率探针。
+///
+/// 启用方式（任一）：
+/// - 编译期 `--dart-define=PERF_PROBE=true`（保留旧行为）；
+/// - 运行期进程环境变量 `PILIPLUS_PERF_PROBE=1|true|on|yes`，
+///   无需重新构建安装包即可在真实 release 窗口采集。
 ///
 /// 通过 [SchedulerBinding.addTimingsCallback] 读取引擎真实帧耗时，
 /// 每 [flushFrames] 帧或每 [flushInterval] 输出一行 [PERF_PROBE] 日志。
-/// 默认构建下 [enabled] 为编译期常量 false，[start] 调用会被 tree-shake，
-/// 不会进入正式包逻辑。
+/// 默认（未设置环境变量且未 dart-define）时 [enabled] 为 false，不注册回调、
+/// 不启动定时器；仅在首次访问时读一次环境变量。
+///
+/// 可另设 `PILIPLUS_PERF_PROBE_FILE=D:\\perf.log`，每行日志会追加写入该文件，
+/// 便于从资源管理器启动的 release 窗口（无控制台）收集数据。
 class FramePerfProbe {
   FramePerfProbe._();
 
-  static const bool enabled = bool.fromEnvironment('PERF_PROBE');
+  static final bool enabled = _computeEnabled();
+
+  static const String probeEnv = 'PILIPLUS_PERF_PROBE';
+  static const String probeFileEnv = 'PILIPLUS_PERF_PROBE_FILE';
+
+  static bool _computeEnabled() {
+    if (const bool.fromEnvironment('PERF_PROBE')) return true;
+    return _parseFlag(readRuntimeEnv(probeEnv));
+  }
+
+  static bool _parseFlag(String? value) {
+    if (value == null) return false;
+    switch (value.trim().toLowerCase()) {
+      case '1':
+      case 'true':
+      case 'on':
+      case 'yes':
+        return true;
+      default:
+        return false;
+    }
+  }
 
   static FramePerfAccumulator? _accumulator;
   static Timer? _timer;
@@ -287,7 +317,15 @@ class FramePerfProbe {
     if (accumulator == null) return;
     final snapshot = accumulator.snapshot(reset: true);
     if (snapshot == null) return;
-    debugPrint(snapshot.toLogLine());
+    _emit(snapshot.toLogLine());
+  }
+
+  static void _emit(String line) {
+    debugPrint(line);
+    final path = readRuntimeEnv(probeFileEnv);
+    if (path != null && path.trim().isNotEmpty) {
+      appendRuntimeLog(path.trim(), line);
+    }
   }
 
   /// 立即输出当前窗口并清空（测试/手动打点用）。
@@ -295,7 +333,7 @@ class FramePerfProbe {
     final accumulator = _accumulator;
     if (accumulator == null) return null;
     final snapshot = accumulator.snapshot(reset: true);
-    if (snapshot != null) debugPrint(snapshot.toLogLine());
+    if (snapshot != null) _emit(snapshot.toLogLine());
     return snapshot;
   }
 
