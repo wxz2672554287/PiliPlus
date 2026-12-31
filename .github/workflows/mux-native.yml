@@ -30,7 +30,6 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          archive: false
           name: pili_mux-windows-x64
           path: |
             native/mux/build/out/windows/pili_mux.dll
@@ -57,7 +56,6 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          archive: false
           name: pili_mux-android-arm64
           path: |
             native/mux/build/out/android/arm64-v8a/libpili_mux.so
@@ -80,7 +78,6 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          archive: false
           name: pili_mux-ios-arm64
           path: |
             native/mux/build/out/ios/libpili_mux.a
