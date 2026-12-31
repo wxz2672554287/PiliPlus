@@ -50,7 +50,7 @@
   - `PiliPlus_android_2.2.2-1ec706ff5+5864_arm64-v8a.apk`（Android arm64 固定签名，含 `lib/arm64-v8a/libpili_mux.so`）
   - `PiliPlus_ios_2.2.2+5864.ipa`（iOS arm64 未签名）
 - 构建 run（三端 success）：https://github.com/wxz2672554287/PiliPlus-custom/actions/runs/53026153159
-- `2.2.2+5864` 暂未创建 GitHub Release / tag，计划 tag 为 `v2.2.2-custom.5864`（由 lead 稍后创建，发布后同步）；5858 / 5862 归档保留作历史对照。
+- GitHub Release 已发布，tag `v2.2.2-custom.5864`：公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5864 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5864 。Release 资产：`PiliPlus_2.2.2-5864_windows-x64_setup.exe`、`PiliPlus_2.2.2-5864_android-arm64.apk`、`PiliPlus_2.2.2-5864_ios-unsigned.ipa`（portable zip 在本地归档目录，不作为 Release 资产）；5858 / 5862 归档保留作历史对照。
 
 ### 本轮更新（最终交付版 2.2.2+5864）
 
