@@ -1096,6 +1096,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       if (gen != _retryGen || retry != _retry || player != _videoPlayerController) {
         return;
       }
+      // 不复用上一次 open 的 stream-lavf-o：重试换轨后可能跨 Akamai/非 Akamai，
+      // 需按重试后的实际轨道与当前 onlyPlayAudio 重新计算有界 Range 选项。
+      final extras = <String, String>{...?previous.extras}
+        ..remove('stream-lavf-o');
+      if (VideoUtils.needsAkamaiBoundedRange(
+        nextVideo,
+        nextAudio,
+        onlyAudio: onlyPlayAudio.value,
+      )) {
+        extras['stream-lavf-o'] = 'request_size=4194304';
+      }
       final int openSeq = ++_openSeq;
       try {
         _applyMediaHeader(player, dataSource: dataSource);
@@ -1105,7 +1116,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             start: player.state.position > Duration.zero
                 ? player.state.position
                 : previous.start,
-            extras: previous.extras,
+            extras: extras.isEmpty ? null : extras,
           ),
           play: true,
         );
