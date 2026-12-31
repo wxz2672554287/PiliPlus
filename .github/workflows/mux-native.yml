@@ -1,0 +1,88 @@
+name: Build pili_mux native binaries
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "native/mux/**"
+      - ".github/workflows/mux-native.yml"
+  pull_request:
+    paths:
+      - "native/mux/**"
+      - ".github/workflows/mux-native.yml"
+
+jobs:
+  windows:
+    name: pili_mux Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install MinGW-w64
+        run: choco install mingw -y --no-progress
+      - name: Build pili_mux.dll (FFmpeg 8.0.4, LGPL)
+        shell: bash
+        run: bash native/mux/scripts/build_windows.sh
+      - name: Hash and smoke test
+        shell: bash
+        run: |
+          ls -l native/mux/build/out/windows/pili_mux.dll
+          sha256sum native/mux/build/out/windows/pili_mux.dll | tee pili_mux_windows.sha256
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: pili_mux-windows-x64
+          path: |
+            native/mux/build/out/windows/pili_mux.dll
+            pili_mux_windows.sha256
+
+  android:
+    name: pili_mux Android arm64-v8a
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build libpili_mux.so (FFmpeg 8.0.4, LGPL, 16KB aligned)
+        shell: bash
+        run: bash native/mux/scripts/build_android.sh
+      - name: Verify 16KB page alignment and hash
+        shell: bash
+        run: |
+          SO=native/mux/build/out/android/arm64-v8a/libpili_mux.so
+          READELF="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" -name llvm-readelf 2>/dev/null | head -1)"
+          [ -n "$READELF" ] || READELF=llvm-readelf
+          "$READELF" -lW "$SO" | awk '/ LOAD / {print}'
+          "$READELF" -lW "$SO" | awk '/ LOAD / { if ($0 !~ /0x4000|0x10000|0x20000/) bad=1 } END { exit bad }'
+          ls -l "$SO"
+          sha256sum "$SO" | tee pili_mux_android.sha256
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: pili_mux-android-arm64
+          path: |
+            native/mux/build/out/android/arm64-v8a/libpili_mux.so
+            pili_mux_android.sha256
+
+  ios:
+    name: pili_mux iOS arm64
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build libpili_mux.a + PiliMux.xcframework (FFmpeg 8.0.4, LGPL)
+        shell: bash
+        run: bash native/mux/scripts/build_ios.sh
+      - name: Verify deployment target and hash
+        shell: bash
+        run: |
+          otool -l native/mux/build/out/ios/pili_mux.o | grep -A3 LC_BUILD_VERSION || true
+          ls -l native/mux/build/out/ios/libpili_mux.a
+          sha256sum native/mux/build/out/ios/libpili_mux.a | tee pili_mux_ios.sha256
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: pili_mux-ios-arm64
+          path: |
+            native/mux/build/out/ios/libpili_mux.a
+            native/mux/build/out/ios/PiliMux.xcframework/**
+            pili_mux_ios.sha256

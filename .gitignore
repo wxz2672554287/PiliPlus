@@ -152,3 +152,8 @@ dist
 test*
 !/test/
 !/test/**
+# native/mux build artifacts (built by CI / native/mux/scripts)
+/native/mux/build/
+/android/app/src/main/jniLibs/arm64-v8a/libpili_mux.so
+/ios/pili_mux/libpili_mux.a
+/ios/pili_mux/PiliMux.xcframework/

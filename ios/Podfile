@@ -32,6 +32,15 @@ target 'Runner' do
   use_modular_headers!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+
+  # Minimal FFmpeg stream-copy muxer (LGPL, C ABI pili_mux).
+  # Built by native/mux/scripts/build_ios.sh before 'flutter build ios'
+  # (CI runs that script first). When the prebuilt archive is absent the
+  # pod is skipped and Dart FFI reports MuxException('engine_unavailable').
+  pili_mux_path = File.expand_path('pili_mux', __dir__)
+  if File.exist?(File.join(pili_mux_path, 'libpili_mux.a'))
+    pod 'pili_mux', :path => pili_mux_path
+  end
 end
 
 post_install do |installer|
