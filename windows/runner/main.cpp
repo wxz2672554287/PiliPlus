@@ -1,3 +1,7 @@
+#include <cctype>
+#include <cstdlib>
+#include <string>
+
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
@@ -28,6 +32,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // https://github.com/flutter/flutter/issues/191050
   // https://github.com/flutter/flutter/issues/191069
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+
+  // Optional GPU preference override for hybrid-graphics machines:
+  //   PILIPLUS_GPU_PREFERENCE=high|low
+  // Kept opt-in (default: no preference). media_kit creates its own ANGLE
+  // D3D11 device on the default adapter, so forcing the Flutter engine onto a
+  // different adapter may break shared-texture video rendering.
+  if (const char* gpu_pref = std::getenv("PILIPLUS_GPU_PREFERENCE")) {
+    std::string value(gpu_pref);
+    for (auto& c : value) {
+      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (value == "high") {
+      project.set_gpu_preference(
+          flutter::GpuPreference::HighPerformancePreference);
+    } else if (value == "low") {
+      project.set_gpu_preference(flutter::GpuPreference::LowPowerPreference);
+    }
+  }
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
