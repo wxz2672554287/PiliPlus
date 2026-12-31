@@ -12,7 +12,7 @@
 
 namespace {
 
-// Reads an environment variable without the deprecated CRT std::getenv
+// Reads an environment variable without the deprecated CRT getenv
 // (MSVC /WX reports C4996 for getenv). Returns an empty string when unset,
 // empty, or longer than the Win32 API can report.
 std::string ReadEnvironmentVariable(const char* name) {
