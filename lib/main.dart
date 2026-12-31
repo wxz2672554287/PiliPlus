@@ -28,6 +28,7 @@ import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/json_file_handler.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
+import 'package:PiliPlus/utils/perf/frame_perf_probe.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
@@ -96,6 +97,10 @@ Future<void> _initAppPath() async {
 
 void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
+  // --dart-define=PERF_PROBE=true 时启用帧耗时探针；默认构建为编译期常量 false。
+  if (FramePerfProbe.enabled) {
+    FramePerfProbe.start();
+  }
   MediaKit.ensureInitialized();
   await _initAppPath();
   try {

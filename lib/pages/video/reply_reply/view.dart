@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll/nested_smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/simple_colored_box.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -195,7 +196,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
         key: ValueKey(scrollController.hashCode),
         controller: scrollController,
         physics: ReloadScrollPhysics(controller: controller),
-        slivers: [
+        slivers: withNestedWheelSmoothing([
           if (!isDialogue) ...[
             if ((widget.firstFloor ?? controller.firstFloor.value)
                 case final firstFloor?)
@@ -213,7 +214,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           Obx(
             () => _buildBody(controller.loadingState.value),
           ),
-        ],
+        ]),
       ),
     );
   }

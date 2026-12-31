@@ -3,8 +3,10 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
+import 'package:PiliPlus/common/widgets/indexed_widget_cache.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll/nested_smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -47,6 +49,9 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   @override
   late VideoReplyController controller;
 
+  /// 分页追加评论时复用已构建的评论卡片，只构建新增区间。
+  final _replyCardCache = IndexedWidgetCache();
+
   String get heroTag => widget.heroTag;
 
   @override
@@ -80,7 +85,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             controller: widget.isNested ? null : controller.scrollController,
             physics: ReloadScrollPhysics(controller: controller),
             key: const PageStorageKey(_VideoReplyPanelState),
-            slivers: [
+            slivers: withNestedWheelSmoothing([
               SliverFloatingHeaderWidget(
                 backgroundColor: colorScheme.surface,
                 child: Padding(
@@ -116,7 +121,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 ),
               ),
               Obx(() => _buildBody(controller.loadingState.value)),
-            ],
+            ]),
           ),
           fab: SlideTransition(
             position: fabAnimation,
@@ -162,6 +167,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
           if (hasVote) {
             count++;
           }
+          _replyCardCache.trim(response.length);
           return SliverList.builder(
             itemBuilder: (context, index) {
               if (hasVote) {
@@ -175,30 +181,39 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 return buildFooter();
               } else {
                 final item = response[index];
-                final child = ReplyItemGrpc(
-                  replyItem: item,
-                  replyLevel: widget.replyLevel,
-                  replyReply: controller.replyReply,
-                  onReply: controller.onReply,
-                  onDelete: (item, subIndex) =>
-                      controller.onRemove(index, item, subIndex),
-                  upMid: controller.upMid,
-                  getTag: () => heroTag,
-                  onCheckReply: controller.onCheckReply,
-                  onToggleTop: (item) => controller.onToggleTop(
-                    item,
-                    index,
-                    controller.videoCtr.aid,
-                    controller.replyType,
-                  ),
-                );
-                if (item.id == controller.targetRootRpId) {
-                  return controller.colorAnimWrapper(
+                final highlight = item.id == controller.targetRootRpId;
+                return _replyCardCache.getOrBuild(
+                  index,
+                  item,
+                  stamp: (
+                    highlight,
+                    widget.replyLevel,
+                    controller.upMid,
                     colorScheme,
-                    child,
-                  );
-                }
-                return child;
+                  ),
+                  builder: () {
+                    final child = ReplyItemGrpc(
+                      replyItem: item,
+                      replyLevel: widget.replyLevel,
+                      replyReply: controller.replyReply,
+                      onReply: controller.onReply,
+                      onDelete: (item, subIndex) =>
+                          controller.onRemove(index, item, subIndex),
+                      upMid: controller.upMid,
+                      getTag: () => heroTag,
+                      onCheckReply: controller.onCheckReply,
+                      onToggleTop: (item) => controller.onToggleTop(
+                        item,
+                        index,
+                        controller.videoCtr.aid,
+                        controller.replyType,
+                      ),
+                    );
+                    return highlight
+                        ? controller.colorAnimWrapper(colorScheme, child)
+                        : child;
+                  },
+                );
               }
             },
             itemCount: count,

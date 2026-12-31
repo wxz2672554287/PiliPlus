@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/indexed_widget_cache.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart';
@@ -58,6 +59,9 @@ class _MainReplyPageState extends State<MainReplyPage>
   @override
   late ColorScheme colorScheme;
 
+  /// 分页追加评论时复用已构建的评论卡片，只构建新增区间。
+  final _replyCardCache = IndexedWidgetCache();
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -73,6 +77,7 @@ class _MainReplyPageState extends State<MainReplyPage>
           onRefresh: controller.onRefresh,
           child: ViewSafeArea.horizontal(
             child: CustomScrollView(
+              controller: controller.scrollController,
               physics: ReloadScrollPhysics(controller: controller),
               slivers: [
                 buildReplyHeader(),
@@ -108,6 +113,9 @@ class _MainReplyPageState extends State<MainReplyPage>
   }
 
   Widget _buildBody(LoadingState<List<ReplyInfo>?> loadingState) {
+    if (loadingState case Success(:final response) when response != null) {
+      _replyCardCache.trim(response.length);
+    }
     return switch (loadingState) {
       Loading() => const SliverPrototypeExtentList(
         prototypeItem: VideoReplySkeleton(),
@@ -124,21 +132,26 @@ class _MainReplyPageState extends State<MainReplyPage>
                   if (index == response.length) {
                     return buildFooter();
                   }
-
-                  return ReplyItemGrpc(
-                    replyItem: response[index],
-                    replyLevel: 1,
-                    replyReply: throttleReplyReply,
-                    onReply: controller.onReply,
-                    onDelete: (item, subIndex) =>
-                        controller.onRemove(index, item, subIndex),
-                    upMid: controller.upMid,
-                    onCheckReply: controller.onCheckReply,
-                    onToggleTop: (item) => controller.onToggleTop(
-                      item,
-                      index,
-                      controller.oid,
-                      controller.replyType,
+                  final item = response[index];
+                  return _replyCardCache.getOrBuild(
+                    index,
+                    item,
+                    stamp: (controller.upMid, colorScheme),
+                    builder: () => ReplyItemGrpc(
+                      replyItem: item,
+                      replyLevel: 1,
+                      replyReply: throttleReplyReply,
+                      onReply: controller.onReply,
+                      onDelete: (item, subIndex) =>
+                          controller.onRemove(index, item, subIndex),
+                      upMid: controller.upMid,
+                      onCheckReply: controller.onCheckReply,
+                      onToggleTop: (item) => controller.onToggleTop(
+                        item,
+                        index,
+                        controller.oid,
+                        controller.replyType,
+                      ),
                     ),
                   );
                 },

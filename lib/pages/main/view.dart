@@ -316,19 +316,34 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   Widget build(BuildContext context) {
+    final pages = _mainController.navigationBars
+        .map((i) => i.page)
+        .toList(growable: false);
+    // 仅当前选中的页签保持 Ticker 活跃；保活页在后台不再空转动画，
+    // 同时保留其状态、滚动位置与数据。
+    Widget pageAt(int index) => Obx(
+      () => TickerMode(
+        enabled: _mainController.selectedIndex.value == index,
+        child: pages[index],
+      ),
+    );
     Widget child;
     if (_mainController.mainTabBarView) {
       child = TabBarView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
         scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+        children: [
+          for (var i = 0; i < pages.length; i++) pageAt(i),
+        ],
       );
     } else {
       child = PageView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+        children: [
+          for (var i = 0; i < pages.length; i++) pageAt(i),
+        ],
       );
     }
 

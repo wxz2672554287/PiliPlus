@@ -1,65 +1,19 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
-class Skeleton extends StatefulWidget {
-  final Widget child;
-
+/// 骨架屏占位容器：默认静态占位。
+///
+/// 旧实现对每个 [Skeleton] 创建独立 AnimationController.repeat，每帧
+/// setState 重建并通过 ShaderMask 做扫光；首页网格（10 个）与评论骨架
+/// （VideoReplySkeleton 多条）同时存在时，每帧都有 n 次重建与 n 次着色器
+/// 重绘，保活页在后台也持续消耗。
+///
+/// 现在不创建 Ticker、不逐帧 setState、不使用 ShaderMask；各骨架组件自身
+/// 绘制的骨架块颜色、尺寸和布局与旧版完全一致，不会产生布局跳动。
+class Skeleton extends StatelessWidget {
   const Skeleton({super.key, required this.child});
 
-  @override
-  State<Skeleton> createState() => _SkeletonState();
-}
-
-class _SkeletonState extends State<Skeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late Color color;
-  final matrix = Matrix4.identity();
+  final Widget child;
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController.unbounded(vsync: this)
-      ..repeat(min: -0.5, max: 1.5, period: const Duration(milliseconds: 1000))
-      ..addListener(_setState);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _setState() {
-    setState(() {});
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    color = ColorScheme.of(context).surface.withAlpha(10);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = [Colors.transparent, color, color, Colors.transparent];
-    return ShaderMask(
-      blendMode: BlendMode.srcATop,
-      shaderCallback: (Rect bounds) {
-        final width = bounds.width;
-        final height = bounds.height;
-        matrix[12] = width * _controller.value;
-        return ui.Gradient.linear(
-          Offset(0, 0.35 * height),
-          Offset(width, 0.95 * height),
-          colors,
-          const [0.1, 0.3, 0.5, 0.7],
-          TileMode.clamp,
-          matrix.storage,
-        );
-      },
-      child: widget.child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
