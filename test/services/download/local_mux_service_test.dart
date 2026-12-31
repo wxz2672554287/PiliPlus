@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/mux/android_mux_saver.dart';
-import 'package:PiliPlus/services/mux/local_mux_service.dart';
 import 'package:PiliPlus/services/mux/mux_disk.dart';
 import 'package:PiliPlus/services/mux/mux_engine.dart';
 import 'package:PiliPlus/services/mux/mux_entry_inspector.dart';
@@ -291,7 +290,9 @@ void main() {
     final job1 = result.enqueued[0];
     final job2 = result.enqueued[1];
 
-    await _waitFor(() => job1.status == MuxJobStatus.muxing);
+    await _waitFor(
+      () => job1.status == MuxJobStatus.muxing && engine.calls.isNotEmpty,
+    );
     expect(engine.calls, hasLength(1));
     expect(engine.maxConcurrent, 1);
     expect(job2.status, MuxJobStatus.queued);
