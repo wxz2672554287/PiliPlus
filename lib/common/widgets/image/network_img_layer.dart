@@ -14,7 +14,7 @@ class NetworkImgLayer extends StatelessWidget {
     required double this.width,
     required double this.height,
     this.type = .def,
-    this.fadeInDuration = const Duration(milliseconds: 60),
+    this.fadeInDuration,
     this.quality = 10,
     this.borderRadius = Style.mdRadius,
     this.placeHolder,
@@ -29,7 +29,7 @@ class NetworkImgLayer extends StatelessWidget {
     super.key,
     required this.src,
     this.type = .def,
-    this.fadeInDuration = const Duration(milliseconds: 60),
+    this.fadeInDuration,
     this.quality = 10,
     this.borderRadius = Style.mdRadius,
     this.placeHolder,
@@ -45,7 +45,9 @@ class NetworkImgLayer extends StatelessWidget {
   final double? width;
   final double? height;
   final ImageType type;
-  final Duration fadeInDuration;
+
+  /// 显式指定的淡入时长；未指定时按 [type] 取默认值（头像 120ms，其它 60ms）。
+  final Duration? fadeInDuration;
   final int quality;
   final BorderRadius borderRadius;
   final ValueGetter<Widget?>? placeHolder;
@@ -58,9 +60,18 @@ class NetworkImgLayer extends StatelessWidget {
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
 
-  /// 头像保留较柔和的 120ms 淡入；网格封面/评论配图默认 60ms，
+  /// 非头像（网格封面/评论配图等）默认淡入时长：60ms，
   /// 缩短淡入窗口以减少快速滚动时同时进行的不透明度动画。
+  static const Duration defaultFadeInDuration = Duration(milliseconds: 60);
+
+  /// 头像默认淡入时长：保留较柔和的 120ms 淡入。
   static const Duration avatarFadeInDuration = Duration(milliseconds: 120);
+
+  /// 实际生效的淡入时长：显式传入（含 [Duration.zero]）优先；
+  /// 未显式传入时头像默认 120ms，其它类型默认 60ms。
+  Duration get effectiveFadeInDuration =>
+      fadeInDuration ??
+      (type == .avatar ? avatarFadeInDuration : defaultFadeInDuration);
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +105,7 @@ class NetworkImgLayer extends StatelessWidget {
       height: height,
       fit: fit,
       alignment: alignment,
-      fadeInDuration: isAvatar ? avatarFadeInDuration : fadeInDuration,
+      fadeInDuration: effectiveFadeInDuration,
       filterQuality: .low,
       placeholder: (_, _) => placeHolder != null
           ? placeHolder!()

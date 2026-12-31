@@ -12,6 +12,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, MainListReply;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/fab_mixin.dart';
+import 'package:PiliPlus/pages/common/reply/reply_card_cache.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/main_reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
@@ -133,9 +134,10 @@ class _MainReplyPageState extends State<MainReplyPage>
                     return buildFooter();
                   }
                   final item = response[index];
-                  return _replyCardCache.getOrBuild(
-                    index,
-                    item,
+                  return buildCachedReplyCard(
+                    cache: _replyCardCache,
+                    index: index,
+                    replyItem: item,
                     stamp: (controller.upMid, colorScheme),
                     builder: () => ReplyItemGrpc(
                       replyItem: item,
