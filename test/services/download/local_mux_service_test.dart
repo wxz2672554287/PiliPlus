@@ -169,7 +169,8 @@ void main() {
     final entry = makeEntry(entryDir: entryDir, title: '标题', part: 'P1');
     writeSource(entry);
     writeEntryJson(entry);
-    final subtitle = File(p.join(entryDir, 'danmaku.pb'))..writeAsStringSync('dm');
+    final subtitle = File(p.join(entryDir, 'danmaku.pb'))
+      ..writeAsStringSync('dm');
     final index = File(p.join(entryDir, '80', 'index.json'))
       ..writeAsStringSync('{}');
 
@@ -229,7 +230,8 @@ void main() {
     // jobs.json 持久化。
     final jobsFile = File(p.join(baseDir, 'jobs.json'));
     expect(jobsFile.existsSync(), isTrue);
-    final snapshot = jsonDecode(jobsFile.readAsStringSync()) as Map<String, dynamic>;
+    final snapshot =
+        jsonDecode(jobsFile.readAsStringSync()) as Map<String, dynamic>;
     expect((snapshot['jobs'] as List).single['status'], 'done');
     expect((snapshot['jobs'] as List).single['savedName'], '标题 - P1.mp4');
   });
@@ -346,78 +348,88 @@ void main() {
     expect(service.jobs, hasLength(2));
   });
 
-  test('取消运行中任务：只删除自有 staging/.part，源分片/字幕/弹幕/成品/entry 不变，不调用 deleteDownload', () async {
-    final entryDir = p.join(temp.path, 'entries', 'cancel');
-    final entry = makeEntry(entryDir: entryDir, title: '取消测试');
-    writeSource(entry);
-    entry.muxPending = true;
-    writeEntryJson(entry);
-    final danmaku = File(p.join(entryDir, 'danmaku.pb'))..writeAsBytesSync([1, 2, 3]);
-    final subtitleDir = Directory(p.join(entryDir, 'subtitles'))..createSync();
-    final subtitle = File(p.join(subtitleDir.path, 'zh.subtitle'))..writeAsStringSync('sub');
-    final existingResult = File(p.join(targetDir, '已有成品.mp4'))..writeAsStringSync('keep');
-    final outside = File(p.join(baseDir, 'staging', 'other-job', 'keep.bin'))
-      ..createSync(recursive: true)
-      ..writeAsStringSync('outside');
+  test(
+    '取消运行中任务：只删除自有 staging/.part，源分片/字幕/弹幕/成品/entry 不变，不调用 deleteDownload',
+    () async {
+      final entryDir = p.join(temp.path, 'entries', 'cancel');
+      final entry = makeEntry(entryDir: entryDir, title: '取消测试');
+      writeSource(entry);
+      entry.muxPending = true;
+      writeEntryJson(entry);
+      final danmaku = File(p.join(entryDir, 'danmaku.pb'))
+        ..writeAsBytesSync([1, 2, 3]);
+      final subtitleDir = Directory(p.join(entryDir, 'subtitles'))
+        ..createSync();
+      final subtitle = File(p.join(subtitleDir.path, 'zh.subtitle'))
+        ..writeAsStringSync('sub');
+      final existingResult = File(p.join(targetDir, '已有成品.mp4'))
+        ..writeAsStringSync('keep');
+      final outside = File(p.join(baseDir, 'staging', 'other-job', 'keep.bin'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('outside');
 
-    final started = Completer<void>();
-    final engine = FakeMuxEngine(
-      muxHandler: (call, onProgress, isCancelled) async {
-        File(call.outputPath).writeAsStringSync('partial');
-        if (!started.isCompleted) started.complete();
-        while (isCancelled?.call() != true) {
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-        }
-        throw const MuxException('cancelled', '已取消');
-      },
-    );
-    final service = makeService(
-      baseDir: baseDir,
-      engine: engine,
-      saver: makeDartSaver(targetDir),
-    );
-    await service.start();
+      final started = Completer<void>();
+      final engine = FakeMuxEngine(
+        muxHandler: (call, onProgress, isCancelled) async {
+          File(call.outputPath).writeAsStringSync('partial');
+          if (!started.isCompleted) started.complete();
+          while (isCancelled?.call() != true) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          throw const MuxException('cancelled', '已取消');
+        },
+      );
+      final service = makeService(
+        baseDir: baseDir,
+        engine: engine,
+        saver: makeDartSaver(targetDir),
+      );
+      await service.start();
 
-    final plan = await service.buildPreflight([entry]);
-    final result = await service.enqueueBatch(plan: plan);
-    final job = result.enqueued.single;
-    await started.future;
-    expect(job.status, MuxJobStatus.muxing);
-    final stagingDir = Directory(p.join(baseDir, 'staging', job.id));
-    expect(File('${job.stagingPath}.part').existsSync(), isTrue);
+      final plan = await service.buildPreflight([entry]);
+      final result = await service.enqueueBatch(plan: plan);
+      final job = result.enqueued.single;
+      await started.future;
+      expect(job.status, MuxJobStatus.muxing);
+      final stagingDir = Directory(p.join(baseDir, 'staging', job.id));
+      expect(File('${job.stagingPath}.part').existsSync(), isTrue);
 
-    // 任务运行中绑定 DownloadService（模拟 App 正常启动后绑定），
-    // muxPending 用于验证取消终态会清回 false。
-    entry.muxPending = true;
-    final ds = RecordingDownloadService();
-    ds.initDownloadList();
-    await ds.waitForInitialization;
-    ds.downloadList.add(entry);
-    service.attach(ds);
-    await Future<void>.delayed(const Duration(milliseconds: 5));
+      // 任务运行中绑定 DownloadService（模拟 App 正常启动后绑定），
+      // muxPending 用于验证取消终态会清回 false。
+      entry.muxPending = true;
+      final ds = RecordingDownloadService();
+      ds.initDownloadList();
+      await ds.waitForInitialization;
+      ds.downloadList.add(entry);
+      service.attach(ds);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
 
-    await service.cancelJob(job.id);
+      await service.cancelJob(job.id);
 
-    expect(job.status, MuxJobStatus.canceled);
-    expect(job.errorCode, 'canceled');
-    expect(stagingDir.existsSync(), isFalse);
-    expect(File('${job.stagingPath}.part').existsSync(), isFalse);
+      expect(job.status, MuxJobStatus.canceled);
+      expect(job.errorCode, 'canceled');
+      expect(stagingDir.existsSync(), isFalse);
+      expect(File('${job.stagingPath}.part').existsSync(), isFalse);
 
-    expect(outside.readAsStringSync(), 'outside');
-    expect(File(videoPathOf(entry)).lengthSync(), 100);
-    expect(File(audioPathOf(entry)).lengthSync(), 50);
-    expect(danmaku.readAsBytesSync(), [1, 2, 3]);
-    expect(subtitle.readAsStringSync(), 'sub');
-    expect(existingResult.readAsStringSync(), 'keep');
-    expect(File(p.join(entryDir, 'entry.json')).existsSync(), isTrue);
-    expect(entry.muxPending, isFalse);
-    expect(ds.deleteDownloadCalls, 0);
-    expect(ds.deletePageCalls, 0);
-    expect(job.attempts, 1);
-  });
+      expect(outside.readAsStringSync(), 'outside');
+      expect(File(videoPathOf(entry)).lengthSync(), 100);
+      expect(File(audioPathOf(entry)).lengthSync(), 50);
+      expect(danmaku.readAsBytesSync(), [1, 2, 3]);
+      expect(subtitle.readAsStringSync(), 'sub');
+      expect(existingResult.readAsStringSync(), 'keep');
+      expect(File(p.join(entryDir, 'entry.json')).existsSync(), isTrue);
+      expect(entry.muxPending, isFalse);
+      expect(ds.deleteDownloadCalls, 0);
+      expect(ds.deletePageCalls, 0);
+      expect(job.attempts, 1);
+    },
+  );
 
   test('重名策略端到端：自动重命名 (2)、跳过、覆盖', () async {
-    final entry = makeEntry(entryDir: p.join(temp.path, 'conflict'), title: '冲突');
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'conflict'),
+      title: '冲突',
+    );
     writeSource(entry);
     final old = File(p.join(targetDir, '冲突.mp4'))..writeAsStringSync('old');
     final engine = FakeMuxEngine();
@@ -463,7 +475,10 @@ void main() {
   });
 
   test('源分片在入队后被外部修改：指纹不匹配拒绝并用旧数据，源文件保留', () async {
-    final entry = makeEntry(entryDir: p.join(temp.path, 'changed'), title: '外部修改');
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'changed'),
+      title: '外部修改',
+    );
     writeSource(entry);
     final engine = FakeMuxEngine(gate: Completer<void>());
     final service = makeService(
@@ -487,7 +502,10 @@ void main() {
   });
 
   test('重启恢复：muxing 任务回到队列重做并成功', () async {
-    final entry = makeEntry(entryDir: p.join(temp.path, 'recover'), title: '恢复');
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'recover'),
+      title: '恢复',
+    );
     writeSource(entry);
     final gate = Completer<void>();
     final engine1 = FakeMuxEngine(gate: gate);
@@ -500,7 +518,20 @@ void main() {
     final plan = await service1.buildPreflight([entry]);
     final result = await service1.enqueueBatch(plan: plan);
     final job = result.enqueued.single;
-    await _waitFor(() => job.status == MuxJobStatus.muxing);
+    await _waitFor(() {
+      if (job.status != MuxJobStatus.muxing) return false;
+      try {
+        final raw =
+            jsonDecode(File(p.join(baseDir, 'jobs.json')).readAsStringSync())
+                as Map<String, dynamic>;
+        final stored = raw['jobs'] as List?;
+        return stored != null &&
+            stored.isNotEmpty &&
+            (stored.first as Map)['status'] == 'muxing';
+      } catch (_) {
+        return false;
+      }
+    });
 
     final engine2 = FakeMuxEngine();
     final service2 = makeService(
@@ -548,7 +579,10 @@ void main() {
     expect(recovered.savedName, '发布恢复.mp4');
     final saved = File(p.join(targetDir, '发布恢复.mp4'));
     expect(saved.readAsStringSync(), 'staged-output');
-    expect(Directory(p.join(baseDir, 'staging', 'pub-job')).existsSync(), isFalse);
+    expect(
+      Directory(p.join(baseDir, 'staging', 'pub-job')).existsSync(),
+      isFalse,
+    );
   });
 
   test('重启恢复：ready 的 staging 遇到 m4s 外部修改被拒绝并清理', () async {
@@ -582,7 +616,10 @@ void main() {
     expect(recovered.status, MuxJobStatus.failed);
     expect(recovered.errorCode, 'verifyFailed');
     expect(recovered.errorMessage, contains('重新合并'));
-    expect(Directory(p.join(baseDir, 'staging', 'ready-job')).existsSync(), isFalse);
+    expect(
+      Directory(p.join(baseDir, 'staging', 'ready-job')).existsSync(),
+      isFalse,
+    );
     expect(File(p.join(targetDir, '旧暂存.mp4')).existsSync(), isFalse);
     expect(File(videoPathOf(entry)).lengthSync(), 150);
   });
@@ -791,14 +828,8 @@ void main() {
       MuxIneligibleReason.type1SingleFile.message,
       contains('已是单文件 MP4，无需合并'),
     );
-    expect(
-      MuxIneligibleReason.noDashAudio.message,
-      contains('不冒充音画合并'),
-    );
-    expect(
-      MuxIneligibleReason.audioMissing.message,
-      contains('重新缓存'),
-    );
+    expect(MuxIneligibleReason.noDashAudio.message, contains('不冒充音画合并'));
+    expect(MuxIneligibleReason.audioMissing.message, contains('重新缓存'));
 
     final result = await service.enqueueBatch(plan: plan);
     expect(result.ok, isFalse);
@@ -812,7 +843,10 @@ void main() {
   });
 
   test('合并失败回退另一容器：尽量 MP4 但 MP4 失败后改用 MKV', () async {
-    final entry = makeEntry(entryDir: p.join(temp.path, 'fallback'), title: '回退');
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'fallback'),
+      title: '回退',
+    );
     writeSource(entry);
     final engine = FakeMuxEngine(failContainers: const ['mp4']);
     final service = makeService(
@@ -833,12 +867,59 @@ void main() {
     expect(job.savedName, '回退.mkv');
     expect(job.attempts, 2);
     expect(engine.calls.map((c) => c.container), ['mp4', 'mkv']);
+    expect(job.fallbackUsed, isTrue);
+    expect(job.failedContainers, ['mp4']);
+    expect(muxFallbackNotice(job), '原选择的 MP4 容器合并失败，已自动改用 MKV 容器并保存为 .mkv');
     expect(File(p.join(targetDir, '回退.mkv')).existsSync(), isTrue);
+
+    // 回退信息持久化，重启/界面重读后仍能提示，不会静默换容器。
+    final raw = jsonDecode(
+      File(p.join(baseDir, 'jobs.json')).readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final stored = MuxJob.fromJson(
+      ((raw['jobs'] as List).single as Map).cast<String, dynamic>(),
+    );
+    expect(stored.fallbackUsed, isTrue);
+    expect(stored.failedContainers, ['mp4']);
+    expect(stored.container, 'mkv');
+    expect(muxFallbackNotice(stored), muxFallbackNotice(job));
   });
 
+  test('auto 推荐容器失败后自动回退也记录并提示：MP4→MKV', () async {
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'auto-fallback'),
+      title: '自动回退',
+    );
+    writeSource(entry);
+    final engine = FakeMuxEngine(failContainers: const ['mp4']);
+    final service = makeService(
+      baseDir: baseDir,
+      engine: engine,
+      saver: makeDartSaver(targetDir),
+    );
+    await service.start();
+    final plan = await service.buildPreflight([entry]);
+    final result = await service.enqueueBatch(
+      plan: plan,
+      containerStrategy: MuxContainerStrategy.auto,
+    );
+    await service.waitUntilIdle();
+    final job = result.enqueued.single;
+    expect(job.status, MuxJobStatus.done);
+    expect(job.container, 'mkv');
+    expect(job.savedName, '自动回退.mkv');
+    expect(job.attempts, 2);
+    expect(engine.calls.map((c) => c.container), ['mp4', 'mkv']);
+    expect(job.fallbackUsed, isTrue);
+    expect(job.failedContainers, ['mp4']);
+    expect(muxFallbackNotice(job), '原选择的 MP4 容器合并失败，已自动改用 MKV 容器并保存为 .mkv');
+  });
 
   test('Android <=28 权限永久拒绝：保留任务与暂存，授权后重试无需重新合并', () async {
-    final entry = makeEntry(entryDir: p.join(temp.path, 'android'), title: '权限');
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'android'),
+      title: '权限',
+    );
     writeSource(entry);
     final bridge = _FakeAndroidBridge()
       ..sdk = 28
@@ -878,7 +959,10 @@ void main() {
   });
 
   test('Android 29+ 无权限也可保存；SAF 撤销进入 needsPermission', () async {
-    final entry = makeEntry(entryDir: p.join(temp.path, 'android29'), title: '新系统');
+    final entry = makeEntry(
+      entryDir: p.join(temp.path, 'android29'),
+      title: '新系统',
+    );
     writeSource(entry);
     final bridge = _FakeAndroidBridge()
       ..sdk = 30
@@ -910,7 +994,11 @@ void main() {
       path: 'content://tree/pili',
       userPicked: true,
     );
-    bridge.tree = {'present': true, 'valid': false, 'uri': 'content://tree/pili'};
+    bridge.tree = {
+      'present': true,
+      'valid': false,
+      'uri': 'content://tree/pili',
+    };
     final entry2 = makeEntry(entryDir: p.join(temp.path, 'saf'), title: 'SAF');
     writeSource(entry2);
     final plan2 = await service.buildPreflight([entry2]);
@@ -930,7 +1018,8 @@ void main() {
     final entryDir = p.join(downloadRoot, '123', 'c_456');
     final entry = makeEntry(entryDir: entryDir, title: '删除并发');
     writeSource(entry);
-    final danmaku = File(p.join(entryDir, 'danmaku.pb'))..writeAsStringSync('dm');
+    final danmaku = File(p.join(entryDir, 'danmaku.pb'))
+      ..writeAsStringSync('dm');
 
     final started = Completer<void>();
     var sawCancel = false;

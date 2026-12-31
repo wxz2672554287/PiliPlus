@@ -141,9 +141,9 @@ class LocalMuxService extends GetxService {
           final batchList = raw['batches'];
           if (batchList is List) {
             batches.addAll(
-              batchList
-                  .whereType<Map>()
-                  .map((e) => MuxBatchRecord.fromJson(e.cast<String, dynamic>())),
+              batchList.whereType<Map>().map(
+                (e) => MuxBatchRecord.fromJson(e.cast<String, dynamic>()),
+              ),
             );
           }
         }
@@ -208,7 +208,9 @@ class LocalMuxService extends GetxService {
     _started = true;
     _notify();
     if (changed) await _persist();
-    if (jobs.any((j) => j.status == MuxJobStatus.queued || j.status == MuxJobStatus.ready)) {
+    if (jobs.any(
+      (j) => j.status == MuxJobStatus.queued || j.status == MuxJobStatus.ready,
+    )) {
       unawaited(_pump());
     }
   }
@@ -254,7 +256,10 @@ class LocalMuxService extends GetxService {
         'version': 1,
         'jobs': [...keep, ...done].map((e) => e.toJson()).toList(),
         'batches': batches.length > 100
-            ? batches.sublist(batches.length - 100).map((e) => e.toJson()).toList()
+            ? batches
+                  .sublist(batches.length - 100)
+                  .map((e) => e.toJson())
+                  .toList()
             : batches.map((e) => e.toJson()).toList(),
       };
       final tmp = File('$_jobsFilePath.tmp');
@@ -357,7 +362,9 @@ class LocalMuxService extends GetxService {
   }
 
   /// 恢复 entry.muxPending=true 但 jobs.json 中没有对应任务/任务的条目。
-  Future<void> recoverPendingEntries(List<BiliDownloadEntryInfo> entries) async {
+  Future<void> recoverPendingEntries(
+    List<BiliDownloadEntryInfo> entries,
+  ) async {
     await start();
     for (final entry in entries) {
       if (!entry.muxPending || !entry.isCompleted) continue;
@@ -378,7 +385,10 @@ class LocalMuxService extends GetxService {
     }
   }
 
-  Future<void> _setEntryPending(BiliDownloadEntryInfo entry, bool pending) async {
+  Future<void> _setEntryPending(
+    BiliDownloadEntryInfo entry,
+    bool pending,
+  ) async {
     entry.muxPending = pending;
     final ds = _downloadService;
     if (ds != null) {
@@ -557,7 +567,8 @@ class LocalMuxService extends GetxService {
         .toSet()
         .expand(
           (key) => jobs.where(
-            (j) => j.entryKey == key && j.status == MuxJobStatus.needsPermission,
+            (j) =>
+                j.entryKey == key && j.status == MuxJobStatus.needsPermission,
           ),
         )
         .toList();
@@ -622,7 +633,8 @@ class LocalMuxService extends GetxService {
           .map(
             (item) => MuxSkippedEntry(
               title: item.title,
-              reason: (item.reason ?? MuxIneligibleReason.unsupportedType).message,
+              reason:
+                  (item.reason ?? MuxIneligibleReason.unsupportedType).message,
             ),
           )
           .toList(),
@@ -809,10 +821,7 @@ class LocalMuxService extends GetxService {
       audioMtimeMs: aMtime,
     );
     if (current != job.sourceFingerprint) {
-      return (
-        code: 'sourceChanged',
-        message: '源分片已被修改（大小或修改时间变化），请重新发起合并'
-      );
+      return (code: 'sourceChanged', message: '源分片已被修改（大小或修改时间变化），请重新发起合并');
     }
     return (code: null, message: null);
   }
@@ -849,10 +858,16 @@ class LocalMuxService extends GetxService {
     }
     var lastCode = 'muxFailed';
     var lastMessage = '合并失败';
-    for (final container in containers) {
+    job.failedContainers.clear();
+    job.fallbackUsed = false;
+    for (var i = 0; i < containers.length; i++) {
+      final container = containers[i];
       if (job.cancelRequested) {
         await _finishCanceled(job);
         return;
+      }
+      if (i > 0) {
+        job.fallbackUsed = true;
       }
       final stagingDir = _stagingDir(job);
       try {
@@ -908,6 +923,7 @@ class LocalMuxService extends GetxService {
           lastCode = 'muxFailed';
           lastMessage = '$e';
         }
+        job.failedContainers.add(container);
         continue;
       }
       if (job.cancelRequested) {
@@ -993,8 +1009,7 @@ class LocalMuxService extends GetxService {
       videoSize: vStat.size,
       videoMtimeMs: vStat.modified.millisecondsSinceEpoch,
       audioSize: aStat?.size ?? job.audioSize,
-      audioMtimeMs:
-          aStat?.modified.millisecondsSinceEpoch ?? job.audioMtimeMs,
+      audioMtimeMs: aStat?.modified.millisecondsSinceEpoch ?? job.audioMtimeMs,
     );
     if (current != job.sourceFingerprint) {
       await _fail(job, 'sourceChanged', '源分片已被外部修改，已拒绝使用旧暂存文件，请重新合并');
@@ -1126,8 +1141,8 @@ class LocalMuxService extends GetxService {
         code = location.kind == 'tree'
             ? 'safPermissionRevoked'
             : (location.kind == 'picked' || location.kind == 'bookmark'
-                ? 'pickedAuthInvalid'
-                : 'permissionRevoked');
+                  ? 'pickedAuthInvalid'
+                  : 'permissionRevoked');
       case MuxPermissionState.unavailable:
         code = 'targetNotWritable';
       case MuxPermissionState.granted:
@@ -1228,7 +1243,8 @@ class LocalMuxService extends GetxService {
       unawaited(_pump());
       return;
     }
-    if (job.status == MuxJobStatus.failed || job.status == MuxJobStatus.canceled) {
+    if (job.status == MuxJobStatus.failed ||
+        job.status == MuxJobStatus.canceled) {
       job.status = MuxJobStatus.queued;
       job.cancelRequested = false;
       job.errorCode = null;
@@ -1239,6 +1255,8 @@ class LocalMuxService extends GetxService {
       job.finishedAt = null;
       job.progress = 0;
       job.publishProgress = 0;
+      job.failedContainers.clear();
+      job.fallbackUsed = false;
       job.updatedAt = _now();
       _notify();
       await _persist();
@@ -1296,8 +1314,7 @@ class LocalMuxService extends GetxService {
       videoSize: vStat.size,
       videoMtimeMs: vStat.modified.millisecondsSinceEpoch,
       audioSize: aStat?.size ?? job.audioSize,
-      audioMtimeMs:
-          aStat?.modified.millisecondsSinceEpoch ?? job.audioMtimeMs,
+      audioMtimeMs: aStat?.modified.millisecondsSinceEpoch ?? job.audioMtimeMs,
     );
     return current == job.sourceFingerprint;
   }
@@ -1352,8 +1369,9 @@ class LocalMuxService extends GetxService {
     return _latestJobByKey(info.entryKey);
   }
 
-  List<MuxJob> jobsForEntryDir(String entryDir) =>
-      jobs.where((e) => p.equals(p.normalize(e.entryDir), p.normalize(entryDir))).toList();
+  List<MuxJob> jobsForEntryDir(String entryDir) => jobs
+      .where((e) => p.equals(p.normalize(e.entryDir), p.normalize(entryDir)))
+      .toList();
 
   List<MuxJob> activeJobs() => jobs.where((e) => e.status.isActive).toList();
 
@@ -1370,8 +1388,11 @@ class LocalMuxService extends GetxService {
   int _now() => DateTime.now().millisecondsSinceEpoch;
 
   String _newId() => _uuid.v4();
+
   /// 等待队列空闲（测试辅助；needsPermission/failed 等非活动状态不阻塞）。
-  Future<void> waitUntilIdle({Duration timeout = const Duration(seconds: 15)}) async {
+  Future<void> waitUntilIdle({
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
     await start();
     final stopwatch = Stopwatch()..start();
     while (true) {
@@ -1396,7 +1417,11 @@ MuxTaskSummary summarizeMuxJobs(
   var running = 0;
   var waiting = 0;
   var needsPermission = 0;
+  var fallbacks = 0;
   for (final job in jobs) {
+    if (job.fallbackUsed && job.status != MuxJobStatus.canceled) {
+      fallbacks++;
+    }
     switch (job.status) {
       case MuxJobStatus.done:
         if (job.skipped) {
@@ -1428,5 +1453,6 @@ MuxTaskSummary summarizeMuxJobs(
     running: running,
     waiting: waiting,
     needsPermission: needsPermission,
+    fallbacks: fallbacks,
   );
 }

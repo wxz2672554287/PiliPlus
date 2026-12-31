@@ -18,9 +18,10 @@ String muxJobStatusLine(MuxJob job) {
       '待保存：${muxErrorText(job.errorCode, job.errorMessage)}',
     MuxJobStatus.failed =>
       '失败：${muxErrorText(job.errorCode, job.errorMessage)}',
-    MuxJobStatus.done => job.skipped
-        ? '已跳过：${job.errorMessage ?? '同名文件已存在'}'
-        : '已保存：${job.savedName ?? ''}',
+    MuxJobStatus.done =>
+      job.skipped
+          ? '已跳过：${job.errorMessage ?? '同名文件已存在'}'
+          : '已保存：${job.savedName ?? ''}',
     MuxJobStatus.canceled => '已取消',
   };
 }
@@ -97,11 +98,7 @@ class _MuxTaskBarState extends State<MuxTaskBar> with WidgetsBindingObserver {
     );
   }
 
-  String _headline(
-    MuxTaskSummary summary,
-    List<MuxJob> jobs,
-    MuxJob? current,
-  ) {
+  String _headline(MuxTaskSummary summary, List<MuxJob> jobs, MuxJob? current) {
     if (current != null) {
       if (current.status == MuxJobStatus.muxing) {
         return '合并中：${current.title} ${(current.progress.clamp(0.0, 1.0) * 100).floor()}%';
@@ -136,6 +133,10 @@ class _MuxTaskBarState extends State<MuxTaskBar> with WidgetsBindingObserver {
       if (jobs.isEmpty) return const SizedBox.shrink();
       final skipped = _selectedSkipped(jobs);
       final summary = summarizeMuxJobs(jobs, selectedSkipped: skipped);
+      final fallbackNotices = jobs
+          .map(muxFallbackNotice)
+          .whereType<String>()
+          .toList();
       final active = jobs.where((j) => j.status.isActive).toList();
       final current =
           active.firstWhereOrNull(
@@ -190,10 +191,25 @@ class _MuxTaskBarState extends State<MuxTaskBar> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '成功 ${summary.success} / 跳过 ${summary.skipped} / 失败 ${summary.failed}',
+                            muxTaskSummaryLine(summary),
                             key: const Key('mux-task-summary'),
                             style: theme.textTheme.bodySmall,
                           ),
+                          if (fallbackNotices.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                fallbackNotices.length == 1
+                                    ? fallbackNotices.first
+                                    : '${fallbackNotices.last}（共 ${fallbackNotices.length} 项自动切换容器）',
+                                key: const Key('mux-task-fallback'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -258,12 +274,11 @@ class MuxTaskPanel extends StatelessWidget {
     final theme = Theme.of(context);
     return Obx(() {
       service.revision.value;
-      final jobs =
-          service.jobs
-              .where((j) => j.status != MuxJobStatus.canceled)
-              .toList()
-              .reversed
-              .toList();
+      final jobs = service.jobs
+          .where((j) => j.status != MuxJobStatus.canceled)
+          .toList()
+          .reversed
+          .toList();
       if (jobs.isEmpty) {
         return const Center(child: Text('暂无本地保存任务'));
       }
@@ -284,7 +299,7 @@ class MuxTaskPanel extends StatelessWidget {
                   child: Text('本地保存任务', style: theme.textTheme.titleMedium),
                 ),
                 Text(
-                  '成功 ${summary.success} / 跳过 ${summary.skipped} / 失败 ${summary.failed}',
+                  muxTaskSummaryLine(summary),
                   key: const Key('mux-panel-summary'),
                   style: theme.textTheme.bodySmall,
                 ),
@@ -398,6 +413,18 @@ class MuxTaskPanel extends StatelessWidget {
                   : theme.colorScheme.outline,
             ),
           ),
+          if (muxFallbackNotice(job) case final notice?)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                notice,
+                key: ValueKey('mux-fallback-${job.id}'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
           if (job.targetDescription.isNotEmpty)
             Text(
               '保存位置：${job.targetDescription}',
