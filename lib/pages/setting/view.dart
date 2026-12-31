@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -41,6 +42,7 @@ class SettingPage extends StatefulWidget {
 class _SettingPageState extends State<SettingPage> {
   late SettingType _type = .privacySetting;
   final RxBool _noAccount = Accounts.account.isEmpty.obs;
+  final ScrollController _scrollController = newPiliScrollController();
   late bool _isPortrait;
   late ThemeData theme;
 
@@ -129,6 +131,7 @@ class _SettingPageState extends State<SettingPage> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _noAccount.close();
     super.dispose();
   }
@@ -162,6 +165,7 @@ class _SettingPageState extends State<SettingPage> {
       color: theme.colorScheme.outline,
     );
     return CustomScrollView(
+      controller: _scrollController,
       slivers: [
         SliverList.list(
           children: [

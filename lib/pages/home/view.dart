@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/ticker_mode_tab.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -40,7 +41,9 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final pages = _homeController.tabs.map((e) => e.page).toList(growable: false);
+    final pages = _homeController.tabs
+        .map((e) => e.page)
+        .toList(growable: false);
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
@@ -84,12 +87,9 @@ class _HomePageState extends CommonPageState<HomePage>
               controller: _homeController.tabController,
               children: [
                 for (var i = 0; i < pages.length; i++)
-                  ListenableBuilder(
+                  ListenableTickerMode(
                     listenable: _homeController.tabController,
-                    builder: (context, child) => TickerMode(
-                      enabled: _homeController.tabController.index == i,
-                      child: child!,
-                    ),
+                    enabled: () => _homeController.tabController.index == i,
                     child: pages[i],
                   ),
               ],

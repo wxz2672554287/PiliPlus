@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -31,6 +32,7 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final _tag = Utils.generateRandomString(6);
   late final SSearchController _searchController;
+  final ScrollController _scrollController = newPiliScrollController();
   late ThemeData theme;
   late bool isPortrait;
 
@@ -48,6 +50,12 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final trending = _searchController.enableTrending
         ? _buildHotSearch()
@@ -61,6 +69,7 @@ class _SearchPageState extends State<SearchPage> {
       body: ViewSafeArea.horizontal(
         child: ViewInsetsSafeArea(
           child: CustomScrollView(
+            controller: _scrollController,
             slivers: [
               if (_searchController.searchSuggestion) _buildSearchSuggest(),
               if (isPortrait) ...[

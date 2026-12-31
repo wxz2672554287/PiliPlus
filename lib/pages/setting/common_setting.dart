@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/smooth_scroll.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -19,6 +20,7 @@ class CommonSetting extends StatefulWidget {
 }
 
 class _CommonSettingState extends State<CommonSetting> {
+  final ScrollController _scrollController = newPiliScrollController();
   late List<SettingsModel> settings;
 
   void _initSettings() {
@@ -40,12 +42,19 @@ class _CommonSettingState extends State<CommonSetting> {
   }
 
   @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final showAppBar = widget.showAppBar;
     return SimpleScaffold(
       appBar: showAppBar ? AppBar(title: Text(widget.settingType.title)) : null,
       body: CustomScrollView(
         key: ValueKey(widget.settingType),
+        controller: _scrollController,
         slivers: [
           ViewSliverSafeArea.bottom(
             left: showAppBar,

@@ -22,27 +22,41 @@ import 'package:flutter_smooth_wheel_scroll/flutter_smooth_wheel_scroll.dart'
 
 import 'package:PiliPlus/utils/perf/runtime_env.dart';
 
-/// 平滑滚轮为 opt-in：只有进程环境变量 `PILIPLUS_SMOOTH_SCROLL=1|true|on|yes`
-/// 才启用自定义弹簧拦截；默认走 Flutter 原生滚轮，保证滚轮在所有页面可用。
+/// 平滑滚轮默认开启（Windows）。仅进程环境变量
+/// `PILIPLUS_SMOOTH_SCROLL=0|false|off|no` 可关闭，便于 A/B 对照原生滚轮；
+/// 未设置或设为 `1|true|on|yes` 时均启用。
 const String kPiliSmoothScrollEnv = 'PILIPLUS_SMOOTH_SCROLL';
 
 /// 测试注入用：非 null 时覆盖环境变量判断（默认 null，生产恒读环境变量）。
 /// 使用后必须在测试 tearDown 恢复 null。
 bool? debugPiliSmoothWheelOverride;
 
+/// 测试注入用：为 true 时不启动动画 Ticker，用于验证 64ms 无 tick 的原生回退。
+bool debugPiliWheelDisableTicker = false;
+
+/// 可选真机埋点：`PILIPLUS_SMOOTH_DIAG=1` 时前 8 次滚轮输入打印
+/// vsync.muted / TickerMode / framesEnabled / delta，默认关闭、不影响生产。
+final bool _smoothDiagEnabled = () {
+  final v = readRuntimeEnv('PILIPLUS_SMOOTH_DIAG');
+  return v != null && (v.trim() == '1' || v.trim().toLowerCase() == 'true');
+}();
+int _smoothDiagCount = 0;
+
 bool piliSmoothWheelEnabled() {
   final override = debugPiliSmoothWheelOverride;
   if (override != null) return override;
   final value = readRuntimeEnv(kPiliSmoothScrollEnv);
-  if (value == null) return false;
+  if (value == null) return true;
   return switch (value.trim().toLowerCase()) {
-    '1' || 'true' || 'on' || 'yes' => true,
-    _ => false,
+    '0' || 'false' || 'off' || 'no' => false,
+    _ => true,
   };
 }
 
-/// 应用统一的鼠标滚轮弹簧参数：180ms、临界阻尼（bounce=0）。
-const Duration kPiliWheelDuration = Duration(milliseconds: 180);
+/// 应用统一的鼠标滚轮弹簧参数：140ms、临界阻尼（bounce=0）。
+/// 180Hz 下 42ms 到 55%、87ms 到 90%、约 120ms 到 97%，比旧 180ms
+/// 明显更跟手，同时仍覆盖约 25 帧，避免瞬跳跳变。
+const Duration kPiliWheelDuration = Duration(milliseconds: 140);
 const double kPiliWheelBounce = 0.0;
 
 /// 应用统一的鼠标滚轮弹簧：180ms、临界阻尼（bounce=0）。
@@ -140,11 +154,26 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
       super.pointerScroll(delta);
       return;
     }
-    // 重要回退：Ticker 被 TickerMode 静音时动画帧永远不会到来，若仍走弹簧
-    // activity，像素会停在原地（表现为鼠标滚轮完全失效、拖拽正常）。
-    // 每次滚轮输入先探测 vsync 新建 Ticker 的 muted 状态，静音则取消残留
-    // 弹簧并按当前像素执行原生 pointerScroll，保证滚轮始终可用。
-    if (_isVsyncMuted()) {
+    if (_smoothDiagEnabled && _smoothDiagCount < 8) {
+      _smoothDiagCount++;
+      try {
+        final probe = context.vsync.createTicker(_noopTick);
+        final vsyncMuted = probe.muted;
+        probe.dispose();
+        final ctx = context.notificationContext;
+        final tickerMode = ctx == null
+            ? null
+            : TickerMode.valuesOf(ctx).enabled;
+        debugPrint(
+          '[SMOOTH_DIAG] delta=$delta pixels=$pixels vsyncMuted=$vsyncMuted '
+          'tickerMode=$tickerMode framesEnabled=${SchedulerBinding.instance.framesEnabled}',
+        );
+      } catch (_) {}
+    }
+    // 仅当调度器当前不产生帧（应用后台暂停等）时才直接原生跳转；
+    // 页面级 TickerMode 静音不再阻止平滑动画：activity 用独立 Ticker，
+    // 不继承 Scrollable 的 TickerMode，见 PiliWheelMotionActivity。
+    if (!SchedulerBinding.instance.framesEnabled) {
       if (activity is _PiliWheelMotionActivity) {
         goIdle();
       }
@@ -172,7 +201,7 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
           this,
           motion: motion,
           target: target,
-          vsync: context.vsync,
+          onStalled: _onWheelStalled,
         ),
       );
     }
@@ -188,20 +217,13 @@ class _PiliSmoothScrollPosition extends ScrollPositionWithSingleContext {
     if (current is _PiliWheelMotionActivity) current.shift(correction);
   }
 
-  /// 探测 [context.vsync] 当前是否处于 TickerMode 静音状态。
-  ///
-  /// [TickerProviderStateMixin.createTicker] 会按当前 TickerMode 设置新
-  /// Ticker 的 [Ticker.muted]；探测用 Ticker 不启动、立即释放。
-  bool _isVsyncMuted() {
-    final probe = context.vsync.createTicker(_noopTick);
-    try {
-      return probe.muted;
-    } finally {
-      probe.dispose();
-    }
-  }
-
   static void _noopTick(Duration _) {}
+
+  /// 无动画帧到达时的原生回退：按剩余目标位移直接 pointerScroll。
+  void _onWheelStalled(double remaining) {
+    if (remaining == 0.0) return;
+    super.pointerScroll(remaining);
+  }
 
   /// 把滚轮 delta 交给最近的外层滚动视图（与 [Scrollable] 一致）。
   void _passToAncestor(double delta) {
@@ -264,7 +286,7 @@ class _PiliWheelMotionActivity extends ScrollActivity {
     ScrollPositionWithSingleContext super.delegate, {
     required WheelMotion motion,
     required double target,
-    required TickerProvider vsync,
+    required this.onStalled,
   }) : _motion = motion,
        _follower = _PiliFollower.of(
          motion,
@@ -272,12 +294,28 @@ class _PiliWheelMotionActivity extends ScrollActivity {
          v: 0.0,
          target: target,
        ) {
-    _ticker = vsync.createTicker(_tick)..start();
+    // 关键：使用独立 Ticker，而不是 context.vsync（ScrollableState）。
+    // ScrollableState 的 Ticker 受祖先 TickerMode 控制；一旦页面被某个
+    // TickerMode(enabled:false) 包裹（保活页、路由叠层、TabBarView 切换残留等），
+    // 在该 Ticker 上启动的弹簧将永远收不到 tick，滚轮事件被消费但像素不动。
+    // 独立 Ticker 只依赖 SchedulerBinding 的帧调度，不受 TickerMode 影响；
+    // 生命周期由本 activity 的 dispose 管理（路由销毁/位置释放时同步 dispose）。
+    _ticker = Ticker(_tick, debugLabel: 'PiliSmoothWheel');
+    if (!debugPiliWheelDisableTicker) {
+      _ticker.start();
+    }
+    // 兜底：若 64ms 内一次 tick 都没发生（帧被禁用/调度异常），回退原生跳转，
+    // 保证真实滚轮至少不会“完全不动”。正常 140ms 弹簧在 4 帧内已有 tick。
+    _watchdog = Timer(const Duration(milliseconds: 64), _checkStalled);
   }
 
   ScrollMetrics get metrics => delegate as ScrollMetrics;
 
   late final Ticker _ticker;
+  Timer? _watchdog;
+  final void Function(double remaining) onStalled;
+  int _tickCount = 0;
+  bool _disposed = false;
   WheelMotion _motion;
   _PiliFollower _follower;
   Duration _last = Duration.zero;
@@ -310,7 +348,23 @@ class _PiliWheelMotionActivity extends ScrollActivity {
     if (target != this.target) retarget(target, _motion);
   }
 
+  void _checkStalled() {
+    if (_disposed || _tickCount > 0) return;
+    if (delegate is ScrollPosition && !(delegate as ScrollPosition).hasPixels) {
+      delegate.goIdle();
+      return;
+    }
+    final remaining = target - metrics.pixels;
+    delegate.goIdle();
+    onStalled(remaining);
+  }
+
   void _tick(Duration elapsed) {
+    _tickCount++;
+    if (_tickCount == 1) {
+      _watchdog?.cancel();
+      _watchdog = null;
+    }
     final dt =
         (elapsed - _last).inMicroseconds / Duration.microsecondsPerSecond;
     _last = elapsed;
@@ -338,6 +392,9 @@ class _PiliWheelMotionActivity extends ScrollActivity {
 
   @override
   void dispose() {
+    _disposed = true;
+    _watchdog?.cancel();
+    _watchdog = null;
     _ticker.dispose();
     super.dispose();
   }

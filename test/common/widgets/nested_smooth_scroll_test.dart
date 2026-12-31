@@ -151,6 +151,25 @@ void main() {
       expect(_combined(key), closeTo(100, 0.5));
     });
 
+    testWidgets('TickerMode(enabled:false) 下独立 Ticker 仍逐帧平滑驱动嵌套滚动', (
+      tester,
+    ) async {
+      final key = GlobalKey<ExtendedNestedScrollViewState>();
+      // 旧实现用 ScrollableState/vsync，祖先静音时事件被消费但偏移不动。
+      await tester.pumpWidget(
+        TickerMode(enabled: false, child: _extendedApp(key)),
+      );
+
+      await _wheel(tester, 100);
+      expect(_combined(key), 0);
+      await tester.pump(const Duration(milliseconds: 16));
+      final first = _combined(key);
+      expect(first, greaterThan(0));
+      expect(first, lessThan(100));
+      await tester.pumpAndSettle();
+      expect(_combined(key), closeTo(100, 0.5));
+    });
+
     testWidgets('跨过头部展开段进入评论区滚动', (tester) async {
       final key = GlobalKey<ExtendedNestedScrollViewState>();
       await tester.pumpWidget(_extendedApp(key));
