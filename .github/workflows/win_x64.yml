@@ -65,6 +65,12 @@ jobs:
           mv build/windows/x64/runner/Release/* Release/PiliPlus-Win/
           mv dist/**/*.exe PiliPlus-Win-Setup/PiliPlus_windows_${{env.version}}_x64_setup.exe
 
+      - name: Verify packaged pili_mux.dll loads without MinGW on PATH
+        shell: pwsh
+        env:
+          PILI_MUX_DLL: Release/PiliPlus-Win/pili_mux.dll
+        run: pwsh -NoProfile -File native/mux/scripts/smoke_windows.ps1
+
       - name: Compress
         run: |
           Compress-Archive -Path "Release/PiliPlus-Win" -DestinationPath "PiliPlus_windows_${{env.version}}_x64_portable.zip"

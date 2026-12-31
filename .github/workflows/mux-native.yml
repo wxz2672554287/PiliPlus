@@ -27,6 +27,11 @@ jobs:
         run: |
           ls -l native/mux/build/out/windows/pili_mux.dll
           sha256sum native/mux/build/out/windows/pili_mux.dll | tee pili_mux_windows.sha256
+      - name: Verify isolated LoadLibrary without MinGW on PATH
+        shell: pwsh
+        env:
+          PILI_MUX_DLL: native/mux/build/out/windows/pili_mux.dll
+        run: pwsh -NoProfile -File native/mux/scripts/smoke_windows.ps1
       - name: Upload
         uses: actions/upload-artifact@v7
         with:

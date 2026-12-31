@@ -70,6 +70,8 @@ Android 仅 arm64-v8a 提供 `libpili_mux.so`；armeabi-v7a / x86_64 APK 未包�
 
 ### Windows
 - `gcc` 脚本自动搜索常见 MinGW 路径（`C:/mingw64/bin`、MSYS2、Chocolatey 等），也可用 `CC=` 指定。
+- `pili_mux.dll` 使用 `-static -static-libgcc` 链接 MinGW 运行时（含 posix 线程模型的 `libwinpthread`），**不依赖 `libwinpthread-1.dll`/`libgcc_s_*.dll` 等 MinGW DLL**；只依赖 Windows 系统 DLL（`KERNEL32`、`bcrypt`、UCRT `api-ms-win-crt-*` 或 `msvcrt`）。`build_windows.sh` 链接后用 `objdump -p` 检查导入表，如再出现 MinGW 运行时 DLL 会直接构建失败。
+- `native/mux/scripts/smoke_windows.ps1`：把 DLL 复制到空临时目录、清空 PATH 中的 MinGW/工具链路径后，用 `LoadLibraryW` 加载、检查 10 个导出并调用 `pili_mux_version()` 返回 `8.0.4`；`mux-native.yml` 的 Windows job 和 `win_x64.yml` 打包前都会执行。
 - 手动验证：`PILI_MUX_LIB=native/mux/build/out/windows/pili_mux.dll flutter test test/services/mux`；正式运行时 `DynamicLibrary.open` 优先加载 exe 同目录的 `pili_mux.dll`。
 
 ### Android
