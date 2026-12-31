@@ -6,6 +6,7 @@ import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:dio/dio.dart';
 
 /// 续传响应判定结果（纯逻辑，便于单测）。
@@ -55,12 +56,17 @@ class DownloadResumeException implements Exception {
 }
 
 class DownloadManager {
+  /// Akamai 拒绝开放式 Range（如 bytes=0-），下载需按 4 MiB 有界分段续拉。
+  static const int akamaiRangeChunkSize = 4194304;
+
   final String url;
   final String path;
   final void Function(int, int)? onReceiveProgress;
   final void Function([Object? error]) onDone;
   final Map<String, String> headers;
   final Dio? _dioOverride;
+  final bool Function(String url) _isAkamaiUrl;
+  final int _akamaiChunkSize;
 
   DownloadStatus _status = DownloadStatus.downloading;
 
@@ -75,17 +81,46 @@ class DownloadManager {
     required this.onDone,
     this.headers = const {},
     Dio? dio,
-  }) : _dioOverride = dio {
+    bool Function(String url)? isAkamaiUrl,
+    int akamaiChunkSize = akamaiRangeChunkSize,
+  }) : assert(akamaiChunkSize > 0),
+       _dioOverride = dio,
+       _isAkamaiUrl = isAkamaiUrl ?? VideoUtils.isAkamaiUrl,
+       _akamaiChunkSize = akamaiChunkSize {
     task = _start();
   }
 
   /// 默认走全局 http11Dio；测试可注入指向本地 HttpServer 的 Dio。
   Dio get _dio => _dioOverride ?? Request.http11Dio;
 
+  /// [rangeEnd] 不为空时使用有界 Range（Akamai 等拒绝开放式 Range 的节点）；
+  /// 为空时保持原有开放式 `bytes=$received-` 行为。
   static Map<String, String> buildRequestHeaders(
     Map<String, String> headers,
+    int received, {
+    int? rangeEnd,
+  }) => {
+    'accept-encoding': 'identity',
+    ...headers,
+    'range': rangeEnd == null
+        ? 'bytes=$received-'
+        : 'bytes=$received-$rangeEnd',
+  };
+
+  /// 计算 Akamai 有界 Range 的结束字节（含）：
+  /// [received] + [chunkSize] - 1，已知 [total] 时再截断到 total - 1。
+  static int buildAkamaiRangeEnd(
     int received,
-  ) => {'accept-encoding': 'identity', ...headers, 'range': 'bytes=$received-'};
+    int? total, {
+    int chunkSize = akamaiRangeChunkSize,
+  }) {
+    final windowEnd = received + chunkSize - 1;
+    if (total != null && total > received) {
+      final totalEnd = total - 1;
+      return windowEnd < totalEnd ? windowEnd : totalEnd;
+    }
+    return windowEnd;
+  }
 
   /// HEAD 探测服务端总长度时用的请求头：与普通下载一致，但不带 Range。
   static Map<String, String> buildProbeHeaders(Map<String, String> headers) => {
@@ -196,8 +231,50 @@ class DownloadManager {
     // 416 且本地长度与服务端总长度不符时，最多截断重下一次，避免死循环。
     var restarted = false;
     var partialRangeRounds = 0;
+    // Akamai 地址使用有界 Range 分段下载；total 来自 HEAD 探测或上一段 206 的 Content-Range。
+    final akamai = _isAkamaiUrl(url.http2https);
+    int? knownTotal;
+    var probedLength = false;
     while (true) {
       final received = await file.length();
+
+      if (akamai) {
+        if (knownTotal == null && !probedLength) {
+          probedLength = true;
+          knownTotal = await _probeServerLength();
+        }
+        if (knownTotal != null) {
+          if (received == knownTotal) {
+            onReceiveProgress?.call(0, received);
+            onReceiveProgress?.call(received, received);
+            _status = DownloadStatus.completed;
+            onDone();
+            return;
+          }
+          if (received > knownTotal) {
+            // 本地前缀已超出服务端总长度：与 416 路径一致，最多截断重下一次。
+            if (!restarted) {
+              restarted = true;
+              await file.writeAsBytes(const [], flush: true);
+              continue;
+            }
+            await fail(
+              DownloadResumeException(
+                'HTTP 416: local=$received server=$knownTotal',
+              ),
+              delete: shouldDeleteOnFailure(received),
+            );
+            return;
+          }
+        }
+      }
+      final int? rangeEnd = akamai
+          ? buildAkamaiRangeEnd(
+              received,
+              knownTotal,
+              chunkSize: _akamaiChunkSize,
+            )
+          : null;
 
       Response<ResponseBody> response;
       try {
@@ -206,7 +283,11 @@ class DownloadManager {
           options: Options(
             // range 放最后确保不被外部 headers 覆盖；NoAccount 避免 AccountManager
             // 注入默认 Referer（??= HttpString.baseUrl）导致解锁流 403 或携带 Cookie。
-            headers: buildRequestHeaders(headers, received),
+            headers: buildRequestHeaders(
+              headers,
+              received,
+              rangeEnd: rangeEnd,
+            ),
             extra: {'account': const NoAccount()},
             responseType: ResponseType.stream,
             validateStatus: (status) =>
@@ -231,6 +312,7 @@ class DownloadManager {
         await _discardBody(data);
         var serverTotal = parseContentRange(contentRange)?.total;
         serverTotal ??= await _probeServerLength();
+        if (serverTotal != null) knownTotal = serverTotal;
         final action = decideResponseAction(
           received: received,
           statusCode: statusCode,
@@ -287,6 +369,7 @@ class DownloadManager {
       // 206 分段时 contentLength 只是本段长度，进度总数必须用服务端完整大小 serverTotal。
       final parsedRange = parseContentRange(contentRange);
       final serverTotal = parsedRange?.total;
+      if (serverTotal != null) knownTotal = serverTotal;
       final totalBytes = serverTotal ?? (data.contentLength + startOffset);
       if (startOffset == 0) {
         onReceiveProgress?.call(0, totalBytes);
@@ -324,7 +407,11 @@ class DownloadManager {
           }
           if (serverTotal != null && expectedEnd < serverTotal - 1) {
             // 服务端只给到非末尾分段（end < total-1）：文件已有完整前缀 end+1，继续下一轮拉剩余
-            if (partialRangeRounds++ >= 64) {
+            // Akamai 每段最多 4 MiB，按总长度放宽段数上限，避免大文件被 64 段截断。
+            final maxPartialRounds = akamai
+                ? serverTotal ~/ _akamaiChunkSize + 64
+                : 64;
+            if (partialRangeRounds++ >= maxPartialRounds) {
               await fail(
                 const DownloadResumeException('too many partial 206 segments'),
                 delete: false,
