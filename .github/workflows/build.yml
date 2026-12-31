@@ -82,6 +82,10 @@ jobs:
               shell: pwsh
               run: lib/scripts/patch.ps1 android
 
+            - name: 构建 pili_mux 原生库 (Android arm64)
+              shell: bash
+              run: bash native/mux/scripts/build_android.sh
+
             - name: 释放Runner磁盘空间
               shell: bash
               run: |

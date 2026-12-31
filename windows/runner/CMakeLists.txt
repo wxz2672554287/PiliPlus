@@ -38,3 +38,16 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# pili_mux: minimal FFmpeg stream-copy muxer (Windows x64 DLL, LGPL).
+# Built by native/mux/scripts/build_windows.sh before the Flutter build.
+set(PILI_MUX_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../../native/mux/build/out/windows/pili_mux.dll")
+if(EXISTS "${PILI_MUX_DLL}")
+  add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${PILI_MUX_DLL}"
+      "$<TARGET_FILE_DIR:${BINARY_NAME}>/pili_mux.dll"
+    COMMENT "Copying pili_mux.dll next to the runner executable")
+  install(FILES "${PILI_MUX_DLL}" DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
+endif()
+
