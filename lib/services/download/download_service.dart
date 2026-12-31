@@ -45,6 +45,12 @@ class DownloadService extends GetxService {
 
   final _downloadLock = Lock();
 
+  /// 本地音画合并服务的衔接钩子（由 LocalMuxService.attach 注入，保持低耦合）：
+  /// 缓存完成后同步入队自动合并；删除缓存目录前取消并等待合并任务释放。
+  bool Function(BiliDownloadEntryInfo entry)? localMuxAutoEnqueue;
+  Future<void> Function(String entryDirPath)? beforeDeleteEntryDir;
+  Future<void> Function(String pageDirPath)? beforeDeletePageDir;
+
   final flagNotifier = SetNotifier();
   final waitDownloadQueue = RxList<BiliDownloadEntryInfo>();
   final downloadList = <BiliDownloadEntryInfo>[];
@@ -717,6 +723,15 @@ class DownloadService extends GetxService {
     return entryJsonFile.writeAsString(jsonEncode(entry.toJson()));
   }
 
+  /// 更新并持久化 entry.json 的 muxPending 标记（LocalMuxService 回调使用）。
+  Future<void> updateEntryMuxPending(
+    BiliDownloadEntryInfo entry,
+    bool pending,
+  ) {
+    entry.muxPending = pending;
+    return _updateBiliDownloadEntryJson(entry);
+  }
+
   /// 清理 [entryDirPath] 下除 [currentTypeTag] 外的其它纯数字命名画质子目录。
   /// 只处理纯数字目录（画质码，如 80/116/125），不会碰 subtitles/、entry.json 等；
   /// 当前画质目录保留，保证同一画质内续传。返回被删除的目录名。
@@ -804,6 +819,9 @@ class DownloadService extends GetxService {
     entry
       ..downloadedBytes = entry.totalBytes
       ..isCompleted = true;
+    // 候选（isCompleted && Type2 && 非 audioOnly && hasDashAudio && 分片非空）同步标记
+    // muxPending 并入队；实际合并异步进行，不阻塞下面的 nextDownload。
+    localMuxAutoEnqueue?.call(entry);
     await _updateBiliDownloadEntryJson(entry);
     waitDownloadQueue.remove(entry);
     downloadList.insert(0, entry);
@@ -840,6 +858,8 @@ class DownloadService extends GetxService {
         downloadNext: downloadNext,
       );
     }
+    // 删除缓存前先取消运行中的本地合并任务并等待其释放暂存/文件句柄。
+    await beforeDeleteEntryDir?.call(entry.entryDirPath);
     final downloadDir = Directory(entry.pageDirPath);
     if (downloadDir.existsSync()) {
       if (!await downloadDir.lengthGte(2)) {
@@ -860,6 +880,7 @@ class DownloadService extends GetxService {
     required String pageDirPath,
     bool refresh = true,
   }) async {
+    await beforeDeletePageDir?.call(pageDirPath);
     await Directory(pageDirPath).tryDel(recursive: true);
     downloadList.removeWhere((e) => e.pageDirPath == pageDirPath);
     if (refresh) {

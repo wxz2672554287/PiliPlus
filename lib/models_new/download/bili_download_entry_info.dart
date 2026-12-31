@@ -59,6 +59,10 @@ class BiliDownloadEntryInfo with MultiSelectData {
   List<ViewPoint>? viewPoints;
   Volume? volume;
 
+  /// 本地音画合并保存请求标记：缓存完成自动入队时置 true，任务终态清回 false。
+  /// 旧记录缺少该字段时按 false（未请求）处理。
+  bool muxPending;
+
   late String pageDirPath;
   late String entryDirPath;
   late DownloadStatus status = .wait;
@@ -222,6 +226,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     this.subtitles,
     this.viewPoints,
     this.volume,
+    this.muxPending = false,
   });
 
   factory BiliDownloadEntryInfo.fromJson(
@@ -275,6 +280,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     subtitles: LocalSubtitle.fromCache(json['subtitles'], entryDirPath),
     viewPoints: ViewPoint.fromCache(json['view_points']),
     volume: .fromCache(json['volume']),
+    muxPending: json['mux_pending'] == true,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -314,6 +320,7 @@ class BiliDownloadEntryInfo with MultiSelectData {
     'subtitles': ?subtitles?.map((e) => e.toJson()).toList(),
     'view_points': ?viewPoints?.map((e) => e.toJson()).toList(),
     'volume': ?volume?.toJson(),
+    'mux_pending': ?(muxPending ? true : null),
   };
 
   @override

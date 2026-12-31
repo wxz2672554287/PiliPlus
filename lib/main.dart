@@ -14,6 +14,8 @@ import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/services/logger.dart';
+import 'package:PiliPlus/services/mux/local_mux_service.dart';
+import 'package:PiliPlus/services/mux/mux_saver_factory.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -110,9 +112,19 @@ void main() async {
     CacheManager.ensureInitialized(),
     ?FontUtils.init(),
   ]);
-  Get
-    ..lazyPut(AccountService.new)
-    ..lazyPut(DownloadService.new);
+  Get.lazyPut(AccountService.new);
+  // 本地音画合并/导出任务服务：内核由 mux-core 合并后的 NativeMuxEngine 注入
+  // （设置 muxEngineFactory 或在此处替换 engine 参数）；未注入时仅保留手动入口并提示内核未就绪。
+  final localMuxService = Get.put(
+    LocalMuxService(
+      baseDir: path.join(appSupportDirPath, LocalMuxService.jobsDirName),
+      engine: muxEngineFactory?.call(),
+      saver: createDefaultMuxSaver(),
+    ),
+    permanent: true,
+  );
+  final downloadService = Get.put(DownloadService(), permanent: true);
+  localMuxService.attach(downloadService);
   HttpOverrides.global = _CustomHttpOverrides();
 
   if (PlatformUtils.isMobile) {
