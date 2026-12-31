@@ -13,6 +13,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, MainListReply;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/fab_mixin.dart';
+import 'package:PiliPlus/pages/common/reply/reply_card_cache.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
@@ -182,9 +183,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
               } else {
                 final item = response[index];
                 final highlight = item.id == controller.targetRootRpId;
-                return _replyCardCache.getOrBuild(
-                  index,
-                  item,
+                return buildCachedReplyCard(
+                  cache: _replyCardCache,
+                  index: index,
+                  replyItem: item,
                   stamp: (
                     highlight,
                     widget.replyLevel,
