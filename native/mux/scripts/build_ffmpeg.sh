@@ -218,6 +218,23 @@ case "$TARGET" in
     fi
     SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
     CLANG_BIN="$(xcrun --sdk iphoneos -f clang)"
+    # Configure compiles small probe binaries with the *host* compiler.
+    # The iphoneos SDK clang targets arm64-apple-ios and cannot run on the
+    # macOS host, so keep it strictly for target code and use macOS clang
+    # (or an explicit HOST_CC override) for configure/build-time host tools.
+    HOST_CLANG="${HOST_CC:-/usr/bin/clang}"
+    if ! command -v "$HOST_CLANG" >/dev/null 2>&1; then
+      HOST_CLANG="$(xcrun --sdk macosx -f clang)"
+    fi
+    if ! command -v "$HOST_CLANG" >/dev/null 2>&1; then
+      echo "error: macOS host clang not found (set HOST_CC)" >&2
+      exit 1
+    fi
+    case "$HOST_CLANG" in
+      "$CLANG_BIN") echo "error: iOS host compiler must be macOS clang, not iphoneos clang" >&2; exit 1 ;;
+    esac
+    echo ">> iOS target CC: $CLANG_BIN"
+    echo ">> iOS host CC:   $HOST_CLANG"
     TARGET_ARGS=(
       --target-os=darwin
       --arch=arm64
@@ -225,7 +242,7 @@ case "$TARGET" in
       --enable-cross-compile
       --disable-asm
       --cc="$CLANG_BIN"
-      --host-cc="$CLANG_BIN"
+      --host-cc="$HOST_CLANG"
       --extra-cflags="-arch arm64 -miphoneos-version-min=$IOS_MIN_VERSION -isysroot $SDK_PATH -O2 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden"
       --extra-ldflags="-arch arm64 -miphoneos-version-min=$IOS_MIN_VERSION -isysroot $SDK_PATH"
     )
