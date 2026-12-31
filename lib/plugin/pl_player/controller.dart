@@ -54,6 +54,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -139,8 +140,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   late final RxBool continuePlayInBackground =
       Pref.continuePlayInBackground.obs;
-
-  bool _autoPlay = false;
 
   // 记录历史记录
   int? _aid;
@@ -294,9 +293,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     isFullScreen.value = false;
     if (showWindowTitleBar) window.titleBarStyle = .normal;
     window
+      ..aspectRatio = 0
       ..minimumSize = DeviceUtils.desktopMinSize
-      ..bounds = _lastWindowBounds
-      ..aspectRatio = 0;
+      ..bounds = _lastWindowBounds;
     setAlwaysOnTop(false, window: window);
   }
 
@@ -575,6 +574,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _playOwner = playOwner;
   }
 
+  static void setPlayOwner(PlayOwner? playOwner) {
+    _playOwner = playOwner;
+  }
+
   static PlayOwner? _playOwner;
   static PlayOwner? get playOwner => _playOwner;
   static PlayCallback? _playCallBack;
@@ -770,7 +773,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
               dataSource.audioMirrors,
             )
           : null;
-      _autoPlay = autoplay;
       // 初始化数据加载状态
       dataStatus.value = DataStatus.loading;
       // 初始化全屏方向
@@ -820,7 +822,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         triggerFullScreen(status: true);
       }
 
-      await _initializePlayer();
+      await _initializePlayer(autoplay);
       onInit?.call();
     } catch (err, stackTrace) {
       dataStatus.value = DataStatus.error;
@@ -973,6 +975,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         ...buffer,
       'video-rotate': ?rotate?.toString(),
     };
+
+    if (dataSource is NetworkSource &&
+        !isLive &&
+        VideoUtils.needsAkamaiBoundedRange(
+          dataSource.videoSource,
+          dataSource.audioSource,
+          onlyAudio: onlyPlayAudio.value,
+        )) {
+      // Akamai 拒绝开放式 Range 请求，让 FFmpeg 以 4 MiB 有界分段拉流。
+      extras['stream-lavf-o'] = 'request_size=4194304';
+    }
 
     if (dataSource.audioSource?.isNotEmpty == true) {
       audioFilterExtras(volume, map: extras);
@@ -1147,7 +1160,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   // 开始播放
-  Future<void> _initializePlayer() async {
+  Future<void> _initializePlayer(bool autoplay) async {
     if (_instance == null) return;
     // 设置倍速
     if (_videoPlayerController != null) {
@@ -1159,8 +1172,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _initVideoFit();
 
     // 自动播放
-    if (_autoPlay) {
-      playIfExists();
+    if (autoplay) {
+      play();
     }
   }
 
@@ -1565,9 +1578,15 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
-  bool get isCompleted =>
-      videoPlayerController!.state.completed ||
-      durationInMilliseconds - positionInMilliseconds <= 50;
+  bool get isCompleted {
+    // The overlay can rebuild before the native player exists or after disposal.
+    final player = _videoPlayerController;
+    if (player == null || player.disposed) return false;
+    return player.state.completed ||
+        (durationInMilliseconds > 0 &&
+            durationInMilliseconds - player.state.position.inMilliseconds <=
+                50);
+  }
 
   void toggleDanmaku() {
     final newVal = !enableShowDanmakuAdaptive.value;
@@ -1584,10 +1603,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
+    final player = _videoPlayerController;
+    if (player == null || player.disposed) return;
     if (!isLive && isCompleted) {
-      await videoPlayerController!.seek(Duration.zero);
-      await videoPlayerController!.play();
-    } else if (videoPlayerController!.state.playing) {
+      await player.seek(Duration.zero);
+      if (_videoPlayerController != player || player.disposed) return;
+      await player.play();
+    } else if (player.state.playing) {
       await pause();
     } else {
       await play(hideControls: false);
