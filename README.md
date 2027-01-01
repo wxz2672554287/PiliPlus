@@ -40,49 +40,52 @@
 
 ## 定制版说明（custom 分支）
 
-本仓库是基于上游 PiliPlus `2.2.2` 的二次定制分支，最新版本 **`2.2.2+5864`**（最终集成 commit `1ec706ff5`）。本轮合入上游 main 的 65 个提交（`b73039838`，merge-base `531510cc`），保留既有定制功能并完成适配。
+本仓库是基于上游 PiliPlus `2.2.2` 的二次定制分支，最新候选版本 **`2.2.2+5875`**（最终候选 commit `c1b8647fd`，文档基线 `4cffff7b7`；上一交付版为 `2.2.2+5864` / `1ec706ff5`）。5875 在 5864 基础上恢复 Windows 默认平滑滚轮并完成第二轮 UI 性能优化（中间 5871 / 5873 为实验版，不单独交付），保留 5864 合入上游 main `b73039838` 的 65 个提交与全部定制功能。
 
 ### 下载
 
-- 本轮产物（2027-01-01 归档）位于本地目录 `D:\个人github项目\PiliPlus定制版\安装包\新版_2.2.2+5864_1ec706ff5\`：
-  - `PiliPlus_windows_2.2.2+5864_x64_setup.exe`（Windows 安装包，内置静态运行时 `pili_mux.dll`）
-  - `PiliPlus_windows_2.2.2+5864_x64_portable.zip`（Windows 便携包，含 `piliplus.exe` 与 `pili_mux.dll`）
-  - `PiliPlus_android_2.2.2-1ec706ff5+5864_arm64-v8a.apk`（Android arm64 固定签名，含 `lib/arm64-v8a/libpili_mux.so`）
-  - `PiliPlus_ios_2.2.2+5864.ipa`（iOS arm64 未签名）
-- 构建 run（三端 success）：https://github.com/wxz2672554287/PiliPlus-custom/actions/runs/53026153159
-- GitHub Release 已发布，tag `v2.2.2-custom.5864`：公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5864 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5864 。Release 资产：`PiliPlus_2.2.2-5864_windows-x64_setup.exe`、`PiliPlus_2.2.2-5864_android-arm64.apk`、`PiliPlus_2.2.2-5864_ios-unsigned.ipa`（portable zip 在本地归档目录，不作为 Release 资产）；5858 / 5862 归档保留作历史对照。
+- 本轮候选产物（2027-01-01 归档）位于本地目录 `D:\个人github项目\PiliPlus定制版\安装包\新版_2.2.2+5875_c1b8647fd\`（中文直观命名，大小/SHA-256 见同目录 `文件夹说明.md`）：
+  - `PiliPlus定制版_2.2.2+5875_windows_x64_安装包.exe`（Windows 安装包）
+  - `PiliPlus定制版_2.2.2+5875_windows_x64_绿色便携版.zip`（Windows 便携包，含 `piliplus.exe` 与静态运行时 `pili_mux.dll`）
+  - `PiliPlus定制版_2.2.2+5875_android_arm64_固定签名.apk`（Android arm64 固定签名，含 `lib/arm64-v8a/libpili_mux.so`）
+  - `PiliPlus定制版_2.2.2+5875_ios_未签名.ipa`（iOS arm64 未签名，需自签）
+- 构建 run（三端 success）：https://github.com/wxz2672554287/PiliPlus-custom/actions/runs/53074463444
+- **Release 状态**：5875 候选版尚未发布 Release；待真实物理鼠标 180Hz displayed 验收补齐与发布决策后再更新。下方链接仍指向已发布的上一版 5864，不指向未发布版本。
+- 上一交付版 `2.2.2+5864` 已发布，tag `v2.2.2-custom.5864`：公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5864 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5864 。Release 资产：`PiliPlus_2.2.2-5864_windows-x64_setup.exe`、`PiliPlus_2.2.2-5864_android-arm64.apk`、`PiliPlus_2.2.2-5864_ios-unsigned.ipa`；5858 / 5862 / 5864 / 5871 归档保留作历史对照。
 
-### 本轮更新（最终交付版 2.2.2+5864）
+### 本轮更新（5875 候选版）
 
-1. **上游合并与适配**：合入上游 65 个提交（含 Akamai Range 下载修复 #3733、CDN 重试、播放器自动恢复 PlayOwner 守卫等）；保留非大会员画质解锁、解锁画质离线下载、4483 端口 / 第三方 PCDN 修复、多 CDN 自动恢复、空降助手。
-2. **Windows 滚轮默认改回 Flutter 原生**：5858 的自定义平滑滚轮在真实鼠标下首页 / 热门 / 视频评论右栏失效（旧默认 `PiliSmoothScrollController` 的弹簧依赖的 Scrollable Ticker 在运行期被 `TickerMode` 静音，滚轮事件被消费但位移不推进）。最终默认普通 `ScrollController`、`SliverWheelSignalInterceptor` 默认 passthrough；自定义平滑仅 `PILIPLUS_SMOOTH_SCROLL=1|true|on|yes` opt-in，并新增 Ticker 静音 / 动画中途静音自动回退原生。5862/5864 实测首页 / 热门 / 视频右栏滚轮恢复、快速交替 20 次正常、Tab 位置保活。
-3. **性能优化与探针**：骨架屏静态化、保活页 `TickerMode`、`IndexedWidgetCache` 有界 LRU（256 条）与 Loading/Error 清理、评论卡片缓存感知原地修改、图片淡入 60ms / 头像 120ms；`PERF_PROBE` 支持运行期 `PILIPLUS_PERF_PROBE=1` 与 `PILIPLUS_PERF_PROBE_FILE=<path>` 文件日志（默认关、失败静默），自动按帧间隔众数识别真实刷新率（实测 `target_fps=180`），`PILIPLUS_PERF_PROBE_TARGET_FPS` 可覆盖，输入停顿分离为 `pauses` / `max_pause_ms`；关闭硬解显式 `hwdec=no` 与 `HwDecConfig`；播放信息面板显示 `hwdec` / `hwdec-current`；`PILIPLUS_GPU_PREFERENCE=high|low`（opt-in）。
-4. **UI GPU 加速 A/B 开关**（默认全关，opt-in）：`PILIPLUS_IMPELLER=1`、`PILIPLUS_UI_ZERO_IMAGE_FADE=1`、`PILIPLUS_UI_FLAT_CARDS=1`；Windows 读取环境变量使用 Win32 `GetEnvironmentVariableA`。
-5. **下载 DASH 分轨自动合并**：原生 `pili_mux` 内核（FFmpeg 8.0.4 LGPL，流复制不转码）自动合并音画为 MP4 / MKV，源 `m4s` 保留以支持离线播放；支持批量多选、单条入口「合并并保存到本地…」/「导出音频…」、重名（自动重命名 / 跳过 / 覆盖确认）、取消与失败提示、任务面板与任务条；三端权限与目录适配。**Windows `pili_mux.dll` 改为 `-static -static-libgcc` 静态运行时**（修复旧包依赖 `libwinpthread-1.dll` 导致 loading error 127），新增 `smoke_windows.ps1` 隔离加载校验（version=8.0.4、exports=10）并接入 CI。真实 GUI 验收：多选 MP4、单条 MKV、重名自动重命名三项全部成功，源 m4s SHA-256 不变、staging 清空、离线回放正常。
+1. **Windows 默认恢复平滑滚轮（无需环境变量）**：改用独立 `Ticker`（不继承 `TickerMode`，保活页/路由叠层/嵌套不再静音滚轮动画）；140ms 临界阻尼弹簧（180Hz 下首帧约 16%、42ms 约 55%、87ms 约 90%、120ms 约 97%）；单刻度连续插值、反向清零旧速度立即反向；64ms 无 tick 自动回退原生跳转；仅鼠标滚轮走平滑，触控板/触摸/拖拽/键盘保持原生；`PILIPLUS_SMOOTH_SCROLL=0|false|off|no` 可回退原生做 A/B。嵌套滚动、搜索页/热搜、设置页同步接入；新增 `ListenableTickerMode` / `ObxTickerMode` 收拢保活页静音范围（只静音动画 Ticker）。
+2. **默认 UI 渲染路径**：零图片淡入默认开启（非头像/头像默认时长均为 0，显式 `fadeInDuration` 仍生效）；扁平卡片默认开启（`elevation=0` + 等价预混色，`PILIPLUS_UI_FLAT_CARDS=0` 可回退）；HotPage 分页卡片使用 `IndexedWidgetCache` 缓存复用；`PILIPLUS_UI_RCMD_COVER_MASK` 默认开启（`=0/false/off/no` 关闭；仅当卡片最终填色为不透明 `cardTheme.color` 且无 surfaceTint 时用 12×12 角遮罩，否则自动回退 `ClipRRect`），`COVER_SCALE` / `COVER_BOUNDARY` / `NO_INK` 仍默认关；零圆角图片不再包 `ClipRRect`。
+3. **性能实测（r2c ABBA，仅 probe 自动化窗口数据）**：COVER_MASK 默认开 vs `MASK=0`：raster p50 **1.900 vs 2.878 ms（−34.0%）**、p95 **4.69 vs 5.645 ms**、p99 **6.58 vs 7.345 ms**；两次 default 与两次 maskoff 分组完全分离无漂移；四轮 interval p50 均 5.55ms。**最差单窗口 raster p99 6.89 ms，略超 6.8 ms 线**。无 PresentMon CSV（无 displayed/NA/app presented），jank/dropped/pauses 噪声大不能下结论。
+4. **测试与产物**：全量 `flutter test` **334 passed / 0 failed / 0 skipped**；`flutter analyze` **0 error / 0 warning**；Windows 本机已安装 5875，已安装 `piliplus.exe` / `pili_mux.dll` / `data/app.so` 与便携 zip 内文件逐字节一致，原有 Hive 数据保留。5875 保留 5864 全部上游合并（`b73039838` 的 65 个提交）、`pili_mux` 静态运行时、画质解锁、CDN 恢复与合并保存功能（详见 [更新说明_2.2.2+5864.md](更新说明_2.2.2+5864.md)）。
 
 ### 安装与签名说明
 
-- **Windows**：运行 setup 覆盖安装即可，用户数据保留；便携包解压后需保持 `piliplus.exe` 与 `pili_mux.dll` 同目录（包内已自带）。本机 `D:\ProgramData\piliplus` 已安装 2.2.2+5864（Hive 数据 16 个条目保留、`pili_mux.dll` 为静态运行时版），启动运行 PID 55428。
+- **Windows**：运行 setup 覆盖安装即可，用户数据保留；便携包解压后需保持 `piliplus.exe` 与 `pili_mux.dll` 同目录（包内已自带）。本机 `D:\ProgramData\piliplus` 已安装 2.2.2+5875（已安装 exe ProductVersion=2.2.2+5875；Hive 数据 8 个文件保留；安装退出码 0）。
 - **Android**：arm64-v8a、固定签名（证书 SHA-256：`ee7f70ae8a6b9f9599199093805f20b4acf850f7128807e6f9f521dd24b653eb`），可直接覆盖旧定制版；**首次从官方原版切换需先导出数据备份，再卸载原版安装并导入恢复**（签名证书不同）。APK 内含 `lib/arm64-v8a/libpili_mux.so`；其它 ABI 包不含该库。
-- **iOS**：IPA 为未签名包（无 `embedded.mobileprovision`），不能直接安装，需自行签名（自签工具 / TrollStore 等）。`Runner` 含 10 个 `_pili_mux_*` 符号。
+- **iOS**：IPA 为未签名包（无 `embedded.mobileprovision`），不能直接安装，需自行签名（自签工具 / TrollStore 等）。`Runner` 含 10 个 `_pili_mux_*` 符号；Info.plist 版本 2.2.2 / 5875。
 
 ### 已知限制
 
-- Android / iOS 真机未安装实测（仅 CI 编译、单测与 iOS 符号核验）；iOS 为未签名 IPA，无法直接真机安装，APK 未真机安装。
-- 旧版失败任务记录持久化：旧 5858 `jobs.json` 的 `failed engine_unavailable` 记录会在 5862/5864 启动时继续恢复旧失败角标并混入横幅（可能显示「保存失败 1 项」即使新成功 3 项），为新批次显示 P2 遗留问题，新任务本身成功。
-- 合并任务 188–310 ms 极快完成，未捕捉中间进度条/任务条，也未观察到任务条遮挡底部最后一项。
-- 缓存仅有 H.264 1080p30 样本，HDR / HEVC / AV1 / 4K 60fps 与硬解矩阵、PiP、截图、media_kit ANGLE 回退需真机验证。
-- 合并容器 auto 未探测输入 MKV（B 站缓存源为 m4s，低影响）；`main_reply` 定位高亮为基线既有缺口；`seasonPanel` 未纳入 opt-in 平滑覆盖（P3）；`tools/qa/说明.md` 等旧 tiny 问题保留。
-- A/B 脚本（`final_1ec706ff5/ab/`）本轮未逐场景执行；PresentMon 已下载但未采集；视频播放 + 弹幕/纹理合成场景、真实系统级物理鼠标（非 CUA 窗口定向）尚未复测；308 项自动测试全通过但真实设备行为仍需以安装包复测。
+- **真实物理鼠标 180Hz displayed 验收尚未完成**；r2/r2b/r2c 的性能数据均为 CUA 自动化窗口的 probe（r2c 无 PresentMon CSV，无 displayed / NA / PresentMode / app presented），不能写成 180Hz displayed 已达标。
+- **CUA 自动滚轮 displayed 60–90fps 为已知环境/引擎限制**：被 DWM 合成节奏与 Flutter 引擎 `rateRefresh` / 出帧节拍限制（A3 归因；r2 阶段 DWM 空闲基线约 70fps，机器有多显示器/虚拟显示/远控叠加层）。
+- **raster p99 最差单窗口 6.89 ms 略超 6.8 ms 验收线**；r2c 两轮截图推荐内容不同，未做同内容像素级角部对比（COVER_MASK 视觉一致性按实现推断，条件不满足自动回退 ClipRRect）。
+- **旧版失败任务记录持久化（P2 遗留显示问题）在 5875 仍存在**：旧 5858 `jobs.json` 的 `failed engine_unavailable` 记录会在启动时继续恢复旧失败角标并混入横幅（可能显示「保存失败 1 项」即使新成功 3 项），新任务本身成功。
+- Android / iOS 真机未安装实测（仅 CI 编译、单测与 iOS 符号/证书核验）；iOS 为未签名 IPA，无法直接真机安装，APK 未真机安装。
+- 合并任务 188–310 ms 极快完成，未捕捉中间进度条/任务条；缓存仅有 H.264 1080p30 样本，HDR / HEVC / AV1 / 4K 60fps 与硬解矩阵、PiP、截图、media_kit ANGLE 回退需真机验证。
+- 合并容器 auto 未探测输入 MKV（B 站缓存源为 m4s，低影响）；`main_reply` 定位高亮为基线既有缺口；`seasonPanel` 未纳入平滑覆盖（P3）；`tools/qa/说明.md` 等旧 tiny 问题保留。
+- **5875 Release 未发布**：Release 链接与 tag 暂时保留 5864，不指向未发布版本；本地 `docs/release-5875` 文档提交未 push、未合入 custom/main。
 - 既有待办：CDN 切换弹窗「自动测速」结果不正确；自动化 GUI 点不到「更多设置」按钮（缺显式语义标签、控制栏自动隐藏）。入口分别为 `lib/pages/setting/widgets/select_dialog.dart` 与播放器顶栏 `lib/pages/video/widgets/header_control.dart`。
 
 ### 文档
 
-- [更新说明_2.2.2+5864.md](更新说明_2.2.2+5864.md)：最终交付版功能、修复、测试结果、产物核验、GUI/性能实测与已知限制
+- [更新说明_2.2.2+5875.md](更新说明_2.2.2+5875.md)：本轮候选版的更新、性能实测（含限制）、产物核验与本机安装结果
 - [开发与性能调试指南.md](开发与性能调试指南.md)：环境、构建流水线、测试命令、Debug/Profile/Release、日志入口、开关速查表与 A/B 注意事项
 - [定制说明与上游同步指南.md](定制说明与上游同步指南.md)：定制功能涉及文件、签名/CI、上游同步流程
-- [排查与编写经验记录.md](排查与编写经验记录.md)：历史排错与工程经验（含 5864 最终版补充）
-- [更新说明_2.2.2+5858.md](更新说明_2.2.2+5858.md)：历史版本归档（已被 5864 取代）
+- [排查与编写经验记录.md](排查与编写经验记录.md)：历史排错与工程经验（含 5875 补充）
+- [更新说明_2.2.2+5864.md](更新说明_2.2.2+5864.md)：上一交付版说明（历史归档，已被 5875 候选版取代）
+- [更新说明_2.2.2+5858.md](更新说明_2.2.2+5858.md)：历史版本归档
 
 ---
 
