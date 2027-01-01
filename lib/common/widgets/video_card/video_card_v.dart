@@ -1,8 +1,8 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
-import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/common/widgets/video_card/video_cover.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -14,6 +14,7 @@ import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/dimension_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/perf/ui_gpu_flags.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:intl/intl.dart';
@@ -24,10 +25,16 @@ class VideoCardV extends StatelessWidget {
   final BaseRcmdVideoItemModel videoItem;
   final VoidCallback? onRemove;
 
+  /// 是否用 [InkWell] 包裹卡片内容（提供 hover 高亮与点击 ripple）。
+  /// null 时按 [UiGpuFlags.rcmdNoInk] 决定：仅 Windows 桌面在实验开关开启
+  /// 时改用 [GestureDetector]（无 hover 高亮/ripple，点击/长按/右键行为不变）。
+  final bool? enableInk;
+
   const VideoCardV({
     super.key,
     required this.videoItem,
     this.onRemove,
+    this.enableInk,
   });
 
   Future<void> onPushDetail() async {
@@ -82,46 +89,64 @@ class VideoCardV extends StatelessWidget {
       cover: videoItem.cover,
       bvid: videoItem.bvid,
     );
-    return Stack(
-      clipBehavior: Clip.none,
+    final useInk =
+        enableInk ?? !(UiGpuFlags.rcmdNoInk && PlatformUtils.isDesktop);
+    final cardBody = Column(
+      crossAxisAlignment: .start,
       children: [
-        Card(
-          child: InkWell(
-            onTap: onPushDetail,
-            onLongPress: onLongPress,
-            onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-            borderRadius: const .all(.circular(12)),
-            child: Column(
-              crossAxisAlignment: .start,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: Style.aspectRatio,
-                      child: NetworkImgLayer.adaptive(
-                        src: videoItem.cover,
-                        borderRadius: const .vertical(top: .circular(12)),
-                      ),
-                    ),
-                    if (videoItem.duration > 0)
-                      PBadge(
-                        bottom: 6,
-                        right: 7,
-                        size: .small,
-                        type: .gray,
-                        text: DurationUtils.formatDuration(
-                          videoItem.duration,
-                        ),
-                      ),
-                  ],
-                ),
-                content(context),
-              ],
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AspectRatio(
+              aspectRatio: Style.aspectRatio,
+              // VideoCover 内部按 UiGpuFlags（PILIPLUS_UI_RCMD_COVER_SCALE /
+              // _COVER_MASK / _COVER_BOUNDARY）决定是否启用实验优化；
+              // 默认全部关闭时与原 NetworkImgLayer.adaptive 行为一致。
+              child: VideoCover(src: videoItem.cover),
             ),
-          ),
+            if (videoItem.duration > 0)
+              PBadge(
+                bottom: 6,
+                right: 7,
+                size: .small,
+                type: .gray,
+                text: DurationUtils.formatDuration(videoItem.duration),
+              ),
+          ],
         ),
-        if (videoItem.goto == 'av')
+        content(context),
+      ],
+    );
+
+    final onSecondaryTap = PlatformUtils.isMobile ? null : onLongPress;
+    final Widget tappable;
+    if (useInk) {
+      tappable = InkWell(
+        onTap: onPushDetail,
+        onLongPress: onLongPress,
+        onSecondaryTap: onSecondaryTap,
+        borderRadius: const .all(.circular(12)),
+        child: cardBody,
+      );
+    } else {
+      // 实验路径（PILIPLUS_UI_RCMD_NO_INK=1，仅 Windows 桌面默认读取）：
+      // 去掉 InkWell/Material ink 的 hover 高亮与 ripple，避免滚动经过鼠标
+      // 指针时反复触发 hover 动画重绘；点击/长按/右键菜单行为保持不变。
+      tappable = GestureDetector(
+        onTap: onPushDetail,
+        onLongPress: onLongPress,
+        onSecondaryTap: onSecondaryTap,
+        behavior: HitTestBehavior.opaque,
+        child: cardBody,
+      );
+    }
+
+    final card = Card(child: tappable);
+    if (videoItem.goto == 'av') {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          card,
           Positioned(
             right: -5,
             bottom: -2,
@@ -133,8 +158,10 @@ class VideoCardV extends StatelessWidget {
               onRemove: onRemove,
             ),
           ),
-      ],
-    );
+        ],
+      );
+    }
+    return card;
   }
 
   Widget content(BuildContext context) {
