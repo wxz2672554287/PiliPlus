@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include "app_links/app_links_plugin_c_api.h"
+#include "env_defaults.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -41,6 +42,12 @@ std::string ToLowerAscii(std::string value) {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Do this before creating the Flutter engine or loading any plugins/libmpv.
+  // libmpv reads MPV_HRT through getenv() during player initialization; keeping
+  // its old per-wait timer-resolution requests away from Flutter's 1 ms timer
+  // prevents the post-video frame-pacing slowdown (mpv issue #18776).
+  runner::EnsureDefaultMpvHrtNever();
+
   if (SendAppLinkToInstance()) {
     return EXIT_SUCCESS;
   }
