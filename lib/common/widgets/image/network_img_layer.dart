@@ -107,6 +107,11 @@ class NetworkImgLayer extends StatelessWidget {
         return child;
       } else if (isAvatar) {
         return ClipOval(child: child);
+      } else if (borderRadius == BorderRadius.zero) {
+        // 零圆角无需 ClipRRect（裁到矩形边界对图像无视觉影响），
+        // 省掉每个图片一个 RenderClipRRect 与一次 clip op；
+        // 需要圆角的调用方（如推荐页封面遮罩方案）可自行在父级裁剪。
+        return child;
       } else {
         return ClipRRect(borderRadius: borderRadius, child: child);
       }

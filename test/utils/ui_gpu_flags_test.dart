@@ -39,6 +39,34 @@ void main() {
       expect(UiGpuFlags.zeroImageFadeEnv, 'PILIPLUS_UI_ZERO_IMAGE_FADE');
       expect(UiGpuFlags.flatCardsEnv, 'PILIPLUS_UI_FLAT_CARDS');
       expect(UiGpuFlags.cacheExtentEnv, 'PILIPLUS_UI_CACHE_EXTENT');
+      expect(UiGpuFlags.rcmdCoverScaleEnv, 'PILIPLUS_UI_RCMD_COVER_SCALE');
+      expect(UiGpuFlags.rcmdCoverMaskEnv, 'PILIPLUS_UI_RCMD_COVER_MASK');
+      expect(
+        UiGpuFlags.rcmdCoverBoundaryEnv,
+        'PILIPLUS_UI_RCMD_COVER_BOUNDARY',
+      );
+      expect(UiGpuFlags.rcmdNoInkEnv, 'PILIPLUS_UI_RCMD_NO_INK');
+    });
+
+    test('第二轮 Rcmd 实验开关默认关闭', () {
+      // 与 flatCards 测试同一策略：若本机显式设置了 A/B 环境变量则只校验
+      // 解析结果一致，否则要求保持默认关闭。
+      for (final (name, actual) in [
+        (UiGpuFlags.rcmdCoverMaskEnv, UiGpuFlags.rcmdCoverMask),
+        (UiGpuFlags.rcmdCoverBoundaryEnv, UiGpuFlags.rcmdCoverBoundary),
+        (UiGpuFlags.rcmdNoInkEnv, UiGpuFlags.rcmdNoInk),
+      ]) {
+        final raw = Platform.environment[name];
+        expect(actual, UiGpuFlags.parseFlag(raw), reason: 'name=$name');
+        if (raw == null) {
+          expect(actual, isFalse, reason: 'name=$name');
+        }
+      }
+      final rawScale = Platform.environment[UiGpuFlags.rcmdCoverScaleEnv];
+      expect(UiGpuFlags.rcmdCoverScale, UiGpuFlags.parseScale(rawScale));
+      if (rawScale == null) {
+        expect(UiGpuFlags.rcmdCoverScale, isNull);
+      }
     });
 
     test('flatCards 默认开启（未设置环境变量时为 true）', () {
@@ -75,6 +103,28 @@ void main() {
           isNull,
           reason: 'value=$v',
         );
+      }
+    });
+  });
+
+  group('UiGpuFlags.parseScale', () {
+    test('仅 (0,1) 内的有限数生效，其余返回 null（不缩放）', () {
+      expect(UiGpuFlags.parseScale('0.75'), 0.75);
+      expect(UiGpuFlags.parseScale('0.5'), 0.5);
+      expect(UiGpuFlags.parseScale(' 0.6 '), 0.6);
+      for (final v in [
+        null,
+        '',
+        '0',
+        '-0.5',
+        '1',
+        '1.0',
+        '1.5',
+        'abc',
+        'NaN',
+        'Infinity',
+      ]) {
+        expect(UiGpuFlags.parseScale(v), isNull, reason: 'value=$v');
       }
     });
   });

@@ -13,10 +13,24 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 /// - [cacheExtentEnv]：`PILIPLUS_UI_CACHE_EXTENT=500` 等正数时覆盖 Rcmd / Hot /
 ///   视频评论列表 viewport 的 cacheExtent（逻辑像素）；未设置或非法时返回
 ///   null，沿用 Flutter 默认 250。
+///
+/// 第二轮 Rcmd 推荐页 raster 实验开关（全部默认关闭，供 PresentMon A/B）：
+/// - [rcmdCoverScaleEnv]：`PILIPLUS_UI_RCMD_COVER_SCALE=0.75`（0<scale<1）时
+///   推荐页封面按 布局×DPR×scale 解码再用 FittedBox 放大回原尺寸。
+/// - [rcmdCoverMaskEnv]：`PILIPLUS_UI_RCMD_COVER_MASK=1` 时用卡片底色角遮罩
+///   替代封面 ClipRRect 圆角裁剪（要求扁平卡片纯色底，否则回退 ClipRRect）。
+/// - [rcmdCoverBoundaryEnv]：`PILIPLUS_UI_RCMD_COVER_BOUNDARY=1` 时封面区域
+///   额外包一层 RepaintBoundary（视觉不变）。
+/// - [rcmdNoInkEnv]：`PILIPLUS_UI_RCMD_NO_INK=1` 时 Windows 桌面推荐页卡片用
+///   GestureDetector 替代 InkWell（去掉 hover 高亮/ripple，A/B 用）。
 abstract final class UiGpuFlags {
   static const String zeroImageFadeEnv = 'PILIPLUS_UI_ZERO_IMAGE_FADE';
   static const String flatCardsEnv = 'PILIPLUS_UI_FLAT_CARDS';
   static const String cacheExtentEnv = 'PILIPLUS_UI_CACHE_EXTENT';
+  static const String rcmdCoverScaleEnv = 'PILIPLUS_UI_RCMD_COVER_SCALE';
+  static const String rcmdCoverMaskEnv = 'PILIPLUS_UI_RCMD_COVER_MASK';
+  static const String rcmdCoverBoundaryEnv = 'PILIPLUS_UI_RCMD_COVER_BOUNDARY';
+  static const String rcmdNoInkEnv = 'PILIPLUS_UI_RCMD_NO_INK';
 
   /// 强制图片淡入归零（含显式非零值）。默认关。
   static final bool zeroImageFade = _readFlag(zeroImageFadeEnv);
@@ -31,6 +45,18 @@ abstract final class UiGpuFlags {
   static final ScrollCacheExtent? scrollCacheExtent = cacheExtent == null
       ? null
       : ScrollCacheExtent.pixels(cacheExtent!);
+
+  /// 推荐页封面解码缩放系数（仅 (0,1) 生效）；未设置/非法时 null=不缩放。
+  static final double? rcmdCoverScale = _readScale(rcmdCoverScaleEnv);
+
+  /// 推荐页封面圆角改用卡片底色角遮罩（默认关）。
+  static final bool rcmdCoverMask = _readFlag(rcmdCoverMaskEnv);
+
+  /// 推荐页封面单独 RepaintBoundary（默认关）。
+  static final bool rcmdCoverBoundary = _readFlag(rcmdCoverBoundaryEnv);
+
+  /// 推荐页卡片桌面端用 GestureDetector 替代 InkWell（默认关）。
+  static final bool rcmdNoInk = _readFlag(rcmdNoInkEnv);
 
   /// 解析布尔环境变量：1/true/on/yes（忽略大小写与首尾空白）视为开启，
   /// 0/false/off/no 视为关闭；其它值/未设置返回 [defaultValue]。
@@ -71,6 +97,24 @@ abstract final class UiGpuFlags {
   static double? _readCacheExtent(String name) {
     try {
       return parseCacheExtent(Platform.environment[name]);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 解析缩放系数：仅接受 (0,1) 内的有限数（0.75 等），其它返回 null=不缩放。
+  static double? parseScale(String? value) {
+    if (value == null) return null;
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || !parsed.isFinite || parsed <= 0 || parsed >= 1) {
+      return null;
+    }
+    return parsed;
+  }
+
+  static double? _readScale(String name) {
+    try {
+      return parseScale(Platform.environment[name]);
     } catch (_) {
       return null;
     }
