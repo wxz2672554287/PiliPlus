@@ -40,7 +40,7 @@
 
 ## 定制版说明（custom 分支）
 
-本仓库是基于上游 PiliPlus `2.2.2` 的二次定制分支，最新版本 **`2.2.2+5879`**（集成 commit `8df878f49`，修复 commit `676f828e8`，文档基于 `docs/release-5875 @ 0acc7d756` 再提交；上一候选版 `2.2.2+5875` / `c1b8647fd`，上一发布版 `2.2.2+5864` / `1ec706ff5`）。本轮修复 Windows 视频返回后首页掉帧（默认 `MPV_HRT=never`），并继承 5875 的默认平滑滚轮、UI 默认渲染路径与性能优化，保留 5864 合入上游 main `b73039838` 的 65 个提交与全部定制功能。
+本仓库是基于上游 PiliPlus `2.2.2` 的二次定制分支，最新版本 **`2.2.2+5879`**（集成 commit `8df878f49`，修复 commit `676f828e8`；已发布提交 `4f6c094d2` = 集成 + 文档 `a35b53687` 合并，上一候选版 `2.2.2+5875` / `c1b8647fd`，上一发布版 `2.2.2+5864` / `1ec706ff5`）。本轮修复 Windows 视频返回后首页掉帧（默认 `MPV_HRT=never`），并继承 5875 的默认平滑滚轮、UI 默认渲染路径与性能优化，保留 5864 合入上游 main `b73039838` 的 65 个提交与全部定制功能。
 
 ### 下载
 
@@ -50,7 +50,7 @@
   - `PiliPlus定制版_2.2.2+5879_android_arm64_固定签名.apk`（Android arm64 固定签名，含 `lib/arm64-v8a/libpili_mux.so`）
   - `PiliPlus定制版_2.2.2+5879_ios_未签名.ipa`（iOS arm64 未签名，需自签）
 - 构建 run（三端 success）：https://github.com/wxz2672554287/PiliPlus-custom/actions/runs/53090189402
-- **Release 状态**：本版发布目标 tag `v2.2.2-custom.5879`：公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5879 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5879 （将发布目标，实际发布以发布操作结果为准）；已发布的 5864 保持历史版本。
+- **Release 状态**：已发布 tag `v2.2.2-custom.5879`（Latest，非 draft/非 pre），指向发布提交 `4f6c094d2e0dbc4f630eef48291b2053240a93c8`：公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5879 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5879 ；Release 资产 3 件：`PiliPlus_2.2.2-5879_windows-x64_setup.exe`、`PiliPlus_2.2.2-5879_android-arm64.apk`、`PiliPlus_2.2.2-5879_ios-unsigned.ipa`（哈希与本地归档一致；portable zip 仅本地归档，不作为 Release 资产）；已发布的 5864 保持历史版本。
 - 上一发布版 `2.2.2+5864`，tag `v2.2.2-custom.5864`：公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5864 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5864 。Release 资产：`PiliPlus_2.2.2-5864_windows-x64_setup.exe`、`PiliPlus_2.2.2-5864_android-arm64.apk`、`PiliPlus_2.2.2-5864_ios-unsigned.ipa`；5858 / 5862 / 5864 / 5871 / 5875 归档保留作历史对照。
 
 ### 本轮更新（2.2.2+5879）
@@ -77,7 +77,7 @@
 - Android / iOS 真机未安装实测（仅 CI 编译、单测与 APK 证书/iOS 符号、plist 核验）；iOS 为未签名 IPA，无法直接真机安装，APK 未真机安装。
 - 合并任务 188–310 ms 极快完成，未捕捉中间进度条/任务条；缓存仅有 H.264 1080p30 样本，HDR / HEVC / AV1 / 4K 60fps 与硬解矩阵、PiP、截图、media_kit ANGLE 回退需真机验证。
 - 合并容器 auto 未探测输入 MKV（B 站缓存源为 m4s，低影响）；`main_reply` 定位高亮为基线既有缺口；`seasonPanel` 未纳入平滑覆盖（P3）；`tools/qa/说明.md` 等旧 tiny 问题保留。
-- **Release 状态**：本版发布目标 tag `v2.2.2-custom.5879`（公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5879 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5879 ，将发布目标，实际发布以发布操作结果为准）；5864 `v2.2.2-custom.5864` 保持历史。本地 `docs/release-5879` 文档提交未 push、待 merge-worker 整合。
+- **Release 状态**：已发布 tag `v2.2.2-custom.5879`（Latest，非 draft/非 pre；指向发布提交 `4f6c094d2e0dbc4f630eef48291b2053240a93c8`；公开仓 https://github.com/wxz2672554287/PiliPlus/releases/tag/v2.2.2-custom.5879 ｜ 私有仓 https://github.com/wxz2672554287/PiliPlus-custom/releases/tag/v2.2.2-custom.5879 ）；Release 资产 3 件：`PiliPlus_2.2.2-5879_windows-x64_setup.exe`、`PiliPlus_2.2.2-5879_android-arm64.apk`、`PiliPlus_2.2.2-5879_ios-unsigned.ipa`（哈希与归档一致；portable zip 仅本地归档）；5864 `v2.2.2-custom.5864` 保持历史。5875 为上一候选版、未单独发布。
 - 既有待办：CDN 切换弹窗「自动测速」结果不正确；自动化 GUI 点不到「更多设置」按钮（缺显式语义标签、控制栏自动隐藏）。入口分别为 `lib/pages/setting/widgets/select_dialog.dart` 与播放器顶栏 `lib/pages/video/widgets/header_control.dart`。
 
 ### 文档
