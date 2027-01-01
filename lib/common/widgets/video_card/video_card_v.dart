@@ -100,8 +100,9 @@ class VideoCardV extends StatelessWidget {
             AspectRatio(
               aspectRatio: Style.aspectRatio,
               // VideoCover 内部按 UiGpuFlags（PILIPLUS_UI_RCMD_COVER_SCALE /
-              // _COVER_MASK / _COVER_BOUNDARY）决定是否启用实验优化；
-              // 默认全部关闭时与原 NetworkImgLayer.adaptive 行为一致。
+              // _COVER_MASK / _COVER_BOUNDARY）决定是否启用优化：默认仅角遮罩
+              // 开启（需扁平纯色卡片主题，否则回退 ClipRRect 圆角裁剪）；
+              // 解码缩放与封面 RepaintBoundary 默认关闭（r2b 无收益）。
               child: VideoCover(src: videoItem.cover),
             ),
             if (videoItem.duration > 0)

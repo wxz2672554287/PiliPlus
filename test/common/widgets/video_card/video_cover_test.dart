@@ -3,6 +3,7 @@ import 'dart:io' show Directory;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_cover.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/perf/ui_gpu_flags.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,8 +27,10 @@ Future<void> _pump(
   );
 }
 
+/// 扁平纯色卡片主题（与 ThemeUtils 默认扁平卡片路径一致：elevation=0 +
+/// 不透明 cardTheme.color + 无 surfaceTint）。
 ThemeData _solidCardTheme([Color color = Colors.black]) =>
-    ThemeData(cardTheme: CardThemeData(color: color));
+    ThemeData(cardTheme: CardThemeData(color: color, elevation: 0));
 
 void main() {
   late Directory tempDir;
@@ -182,6 +185,82 @@ void main() {
         ),
         findsNothing,
       );
+    }
+  });
+
+  testWidgets('cornerMask 未传入时默认跟随 UiGpuFlags.rcmdCoverMask（默认开启）', (
+    tester,
+  ) async {
+    await _pump(tester, const VideoCover(src: null), theme: _solidCardTheme());
+    final net = tester.widget<NetworkImgLayer>(find.byType(NetworkImgLayer));
+    final masks = find.descendant(
+      of: find.byType(VideoCover),
+      matching: find.byType(CustomPaint),
+    );
+    if (UiGpuFlags.rcmdCoverMask) {
+      expect(net.borderRadius, BorderRadius.zero);
+      expect(masks, findsNWidgets(2));
+    } else {
+      // 显式 PILIPLUS_UI_RCMD_COVER_MASK=0/false/off/no 的环境下回退裁剪。
+      expect(net.borderRadius, _topRadius);
+      expect(masks, findsNothing);
+    }
+  });
+
+  testWidgets('默认开启时主题不满足（无色/半透明/会叠 surfaceTint）自动回退 ClipRRect', (
+    tester,
+  ) async {
+    final themes = <ThemeData>[
+      ThemeData(), // cardTheme.color 为空
+      _solidCardTheme(Colors.black54), // 半透明
+      // 模拟「深色纯黑主题 + PILIPLUS_UI_FLAT_CARDS=0」：darkenTheme 写入不透明
+      // cardTheme.color，但 elevation=1 + 非透明 surfaceTint 使 Card 实际填色 =
+      // applySurfaceTint(color, tint, 1) ≠ cardTheme.color。
+      ThemeData(
+        cardTheme: const CardThemeData(
+          color: Colors.black,
+          elevation: 1,
+          surfaceTintColor: Colors.white,
+        ),
+      ),
+    ];
+    for (final theme in themes) {
+      await _pump(tester, const VideoCover(src: null), theme: theme);
+      final net = tester.widget<NetworkImgLayer>(find.byType(NetworkImgLayer));
+      expect(net.borderRadius, _topRadius);
+      expect(
+        find.descendant(
+          of: find.byType(VideoCover),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+    }
+  });
+
+  testWidgets('elevation>0 但 M3 tint 透明（不会叠色）仍可用角遮罩', (tester) async {
+    await _pump(
+      tester,
+      const VideoCover(src: null),
+      theme: ThemeData(
+        cardTheme: const CardThemeData(
+          color: Colors.black,
+          elevation: 1,
+          surfaceTintColor: Colors.transparent,
+        ),
+      ),
+    );
+    final net = tester.widget<NetworkImgLayer>(find.byType(NetworkImgLayer));
+    final masks = find.descendant(
+      of: find.byType(VideoCover),
+      matching: find.byType(CustomPaint),
+    );
+    if (UiGpuFlags.rcmdCoverMask) {
+      expect(net.borderRadius, BorderRadius.zero);
+      expect(masks, findsNWidgets(2));
+    } else {
+      expect(net.borderRadius, _topRadius);
+      expect(masks, findsNothing);
     }
   });
 

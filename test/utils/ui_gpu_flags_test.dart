@@ -48,11 +48,20 @@ void main() {
       expect(UiGpuFlags.rcmdNoInkEnv, 'PILIPLUS_UI_RCMD_NO_INK');
     });
 
-    test('第二轮 Rcmd 实验开关默认关闭', () {
-      // 与 flatCards 测试同一策略：若本机显式设置了 A/B 环境变量则只校验
-      // 解析结果一致，否则要求保持默认关闭。
+    test('Rcmd 开关：COVER_MASK 默认开启，其余实验开关默认关闭', () {
+      // r2b（2.2.2+5873，54f9b82ac）六变体实测仅 COVER_MASK 有一致正向信号：
+      // 稳态 raster p50 2.80–2.91ms → 1.94–2.09ms，改为默认开启（显式
+      // 0/false/off/no 关闭）；SCALE/BOUNDARY/NO_INK 仍默认关。与 flatCards
+      // 测试同一策略：若本机显式设置了 A/B 环境变量则只校验解析结果一致。
+      final rawMask = Platform.environment[UiGpuFlags.rcmdCoverMaskEnv];
+      expect(
+        UiGpuFlags.rcmdCoverMask,
+        UiGpuFlags.parseFlag(rawMask, defaultValue: true),
+      );
+      if (rawMask == null) {
+        expect(UiGpuFlags.rcmdCoverMask, isTrue);
+      }
       for (final (name, actual) in [
-        (UiGpuFlags.rcmdCoverMaskEnv, UiGpuFlags.rcmdCoverMask),
         (UiGpuFlags.rcmdCoverBoundaryEnv, UiGpuFlags.rcmdCoverBoundary),
         (UiGpuFlags.rcmdNoInkEnv, UiGpuFlags.rcmdNoInk),
       ]) {
