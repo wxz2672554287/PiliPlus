@@ -14,15 +14,20 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 ///   视频评论列表 viewport 的 cacheExtent（逻辑像素）；未设置或非法时返回
 ///   null，沿用 Flutter 默认 250。
 ///
-/// 第二轮 Rcmd 推荐页 raster 实验开关（全部默认关闭，供 PresentMon A/B）：
+/// 第二轮 Rcmd 推荐页 raster 开关（r2b 实测后只把 COVER_MASK 改为默认开启）：
 /// - [rcmdCoverScaleEnv]：`PILIPLUS_UI_RCMD_COVER_SCALE=0.75`（0<scale<1）时
-///   推荐页封面按 布局×DPR×scale 解码再用 FittedBox 放大回原尺寸。
-/// - [rcmdCoverMaskEnv]：`PILIPLUS_UI_RCMD_COVER_MASK=1` 时用卡片底色角遮罩
-///   替代封面 ClipRRect 圆角裁剪（要求扁平卡片纯色底，否则回退 ClipRRect）。
+///   推荐页封面按 布局×DPR×scale 解码再用 FittedBox 放大回原尺寸（默认关，
+///   r2b 稳态无收益）。
+/// - [rcmdCoverMaskEnv]：**默认开启**：用卡片底色角遮罩替代封面 ClipRRect 圆角
+///   裁剪（要求扁平卡片纯色底，否则回退 ClipRRect）；显式
+///   `PILIPLUS_UI_RCMD_COVER_MASK=0`（或 false/off/no）可关闭。r2b
+///   （2.2.2+5873，54f9b82ac）实测稳态 raster p50 2.80–2.91ms → 1.94–2.09ms
+///   （约 -32%），是四个单因子开关里唯一有一致正向信号的。
 /// - [rcmdCoverBoundaryEnv]：`PILIPLUS_UI_RCMD_COVER_BOUNDARY=1` 时封面区域
-///   额外包一层 RepaintBoundary（视觉不变）。
+///   额外包一层 RepaintBoundary（视觉不变，默认关，r2b 稳态偏负）。
 /// - [rcmdNoInkEnv]：`PILIPLUS_UI_RCMD_NO_INK=1` 时 Windows 桌面推荐页卡片用
-///   GestureDetector 替代 InkWell（去掉 hover 高亮/ripple，A/B 用）。
+///   GestureDetector 替代 InkWell（去掉 hover 高亮/ripple，A/B 用，默认关，
+///   r2b 稳态无收益）。
 abstract final class UiGpuFlags {
   static const String zeroImageFadeEnv = 'PILIPLUS_UI_ZERO_IMAGE_FADE';
   static const String flatCardsEnv = 'PILIPLUS_UI_FLAT_CARDS';
@@ -49,8 +54,11 @@ abstract final class UiGpuFlags {
   /// 推荐页封面解码缩放系数（仅 (0,1) 生效）；未设置/非法时 null=不缩放。
   static final double? rcmdCoverScale = _readScale(rcmdCoverScaleEnv);
 
-  /// 推荐页封面圆角改用卡片底色角遮罩（默认关）。
-  static final bool rcmdCoverMask = _readFlag(rcmdCoverMaskEnv);
+  /// 推荐页封面圆角改用卡片底色角遮罩（默认开；显式 `0/false/off/no` 关闭）。
+  static final bool rcmdCoverMask = _readFlag(
+    rcmdCoverMaskEnv,
+    defaultValue: true,
+  );
 
   /// 推荐页封面单独 RepaintBoundary（默认关）。
   static final bool rcmdCoverBoundary = _readFlag(rcmdCoverBoundaryEnv);
